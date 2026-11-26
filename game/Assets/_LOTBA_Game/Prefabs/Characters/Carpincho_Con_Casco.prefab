@@ -12,7 +12,7 @@ GameObject:
   - component: {fileID: 8105832165415740492}
   - component: {fileID: 8947139127931430037}
   m_Layer: 0
-  m_Name: Carpincho_Con_Casco_En_Mochila
+  m_Name: Carpincho_Con_Casco
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
