@@ -75,6 +75,8 @@ namespace Lotba.Game
         public bool BrakeHeld => brakeHoldInput != null && brakeHoldInput.IsHeld && brake.isActiveAndEnabled && brake.IsInteractable();
         public void ClearBrakeHold() => brakeHoldInput?.Clear();
         public bool SettingsOpen { get; private set; }
+        public bool OpeningStageVisible { get; private set; }
+        public void SetOpeningStageVisible(bool visible) => OpeningStageVisible = visible;
         [SerializeField] private RunTelemetryPanel telemetryPanel;
         [SerializeField] private JourneyAdminPanel journeyAdminPanel;
         [SerializeField] private UnityEngine.UI.Button journeyAdminButton;
@@ -349,8 +351,8 @@ namespace Lotba.Game
             bool openingEnding = finished && !endingBackground.gameObject.activeSelf;
             if (finished) SettingsOpen = false;
             bool ready = session.State == RunState.Ready;
-            bool showReadyMenu = ready && !SettingsOpen && !RankingOpen && !JourneyAdminOpen;
-            readyPanel.SetActive(ready);
+            bool showReadyMenu = ready && !OpeningStageVisible && !SettingsOpen && !RankingOpen && !JourneyAdminOpen;
+            readyPanel.SetActive(ready && !OpeningStageVisible);
             if (start != null) start.gameObject.SetActive(showReadyMenu);
             if (readyMenuButtons != null) readyMenuButtons.SetActive(showReadyMenu);
             if (journeyAdminButton != null) journeyAdminButton.gameObject.SetActive(showReadyMenu);
@@ -375,6 +377,7 @@ namespace Lotba.Game
             }
             else resultPanel.SetActive(false);
             raceHud.SetActive(active); controls.SetActive(active);
+            if (brake != null) brake.gameObject.SetActive(!OpeningStageVisible && active);
             if (scoreCounterRoot != null) scoreCounterRoot.SetActive(!session.RecoveryActive);
             if (gemCounterRoot != null) gemCounterRoot.SetActive(!session.RecoveryActive);
             if (brakeProgressView != null)

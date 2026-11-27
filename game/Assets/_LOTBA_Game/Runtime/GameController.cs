@@ -11,11 +11,23 @@ namespace Lotba.Game
         [SerializeField] private GameHud hud;
         [SerializeField] private AudioManager audioFeedback;
         [SerializeField] private DeviceFeedbackAndInput devices;
+        [SerializeField] private OpeningDialoguePanelView openingDialoguePrefab;
+        [SerializeField] private TutorialSkipButtonView tutorialSkipButtonPrefab;
+        [SerializeField] private OpeningDialogueSequence openingDialogueSequence;
+        private OpeningDialoguePanelView openingDialogueInstance;
+        private TutorialSkipButtonView tutorialSkipButtonInstance;
+        private TutorialMotionState tutorialMotion;
         private RunSession session;
         private SessionReportTransport reportTransport;
         private JourneySession journeySession;
         private float nextReportSaveAttempt;
         private bool startRequested, brakeRequested, jumpRequested, pauseRequested, menuRequested, sessionReportSaved;
+        private bool openingStageStarted;
+        private bool openingAdvanceRequested;
+        private bool openingDialogueActive;
+        private bool tutorialLaneTaskActive;
+        private bool tutorialSkipRequested;
+        private bool tutorialCompletionDialogueRequested;
         private bool overloadRequested;
         private int laneRequested;
         private bool? speedChoiceRequested;
@@ -88,6 +100,28 @@ namespace Lotba.Game
                 if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) hud.CloseTelemetry();
                 return;
             }
+            if (openingDialogueActive && Pointer.current != null && Pointer.current.press.wasPressedThisFrame)
+            {
+                Vector2 point = Pointer.current.position.ReadValue();
+                bool onSkip = tutorialSkipButtonInstance != null && tutorialSkipButtonInstance.ContainsScreenPoint(point);
+                bool onContinue = openingDialogueInstance != null && openingDialogueInstance.IsContinueButtonAt(point);
+                if (!onSkip && !onContinue) openingDialogueInstance?.AdvanceFromScreenTap();
+            }
+            if (hud.OpeningStageVisible && !tutorialLaneTaskActive)
+            {
+                if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) RequestPause();
+                return;
+            }
+            if (tutorialLaneTaskActive)
+            {
+                ReadSwipe();
+                if (keyboard != null)
+                {
+                    if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) RequestLane(-1);
+                    if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) RequestLane(1);
+                }
+                return;
+            }
             if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) RequestBrake();
             if (session.OfferPending) return;
             if (hud.SettingsOpen) return;
@@ -115,14 +149,69 @@ namespace Lotba.Game
             }
             if (startRequested && session.State == RunState.Ready)
             {
-                session.Start();
+                if (!openingStageStarted)
+                {
+                    openingStageStarted = true;
+                    world.BeginOpeningPresentation();
+                    hud.SetOpeningStageVisible(true);
+                    ShowTutorialSkipButton();
+                    ShowOpeningDialogue();
+                }
+            }
+            if (tutorialSkipRequested && session.State == RunState.Ready && openingStageStarted)
+            {
+                tutorialSkipRequested = false;
+                openingAdvanceRequested = false;
+                tutorialLaneTaskActive = false;
+                world.CompleteOpeningPresentation();
+                if (tutorialMotion == null) BeginTutorialMotion();
+                ShowTutorialConclusion();
+            }
+            if (openingAdvanceRequested && session.State == RunState.Ready)
+            {
+                openingAdvanceRequested = false;
+                world.CompleteOpeningPresentation();
+                BeginTutorialMotion();
+                tutorialLaneTaskActive = true;
+                openingDialogueActive = true;
+                if (openingDialogueInstance != null)
+                    openingDialogueInstance.PresentInstruction("CAPI", "Deslizá a un lado para moverte",
+                        "DESLIZÁ A IZQUIERDA O DERECHA", openingDialogueSequence != null
+                            ? openingDialogueSequence.CharactersPerSecond : 32f);
+            }
+            if (tutorialCompletionDialogueRequested && session.State == RunState.Ready)
+            {
+                tutorialCompletionDialogueRequested = false;
+                StartGameplayAfterTutorial();
             }
             else if (startRequested && session.State == RunState.Finished)
             {
-                ResetRun(true);
+                ResetRun(false);
+                openingStageStarted = true;
+                world.BeginOpeningPresentation();
+                hud.SetOpeningStageVisible(true);
+                ShowTutorialSkipButton();
+                ShowOpeningDialogue();
+            }
+            if (tutorialLaneTaskActive && laneRequested != 0)
+            {
+                int tutorialDirection = laneRequested;
+                laneRequested = 0;
+                if (tutorialMotion != null && tutorialMotion.ChangeLane(tutorialDirection))
+                {
+                    tutorialLaneTaskActive = false;
+                    audioFeedback.PlayLaneSlide();
+                    ShowTutorialConclusion();
+                }
+            }
+            float presentationStep = Mathf.Min(Time.unscaledDeltaTime, .15f);
+            if (tutorialMotion != null)
+            {
+                tutorialMotion.Advance(presentationStep);
+                world.AdvanceTutorial(tutorialMotion, presentationStep, false);
             }
             bool wasFinished = session.State == RunState.Finished;
-            session.AdvancePresentationClock(Time.unscaledDeltaTime);
+            session.AdvancePresentationClock(presentationStep);
             float speedBeforeBrake = session.Speed;
             bool heldBrake = Application.isFocused && !hud.SettingsOpen &&
                 (hud.BrakeHeld || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed));
@@ -267,6 +356,17 @@ namespace Lotba.Game
         }
         private void ResetRun(bool start)
         {
+            openingStageStarted = false;
+            openingAdvanceRequested = false;
+            openingDialogueActive = false;
+            tutorialLaneTaskActive = false;
+            tutorialSkipRequested = false;
+            tutorialCompletionDialogueRequested = false;
+            tutorialMotion = null;
+            if (openingDialogueInstance != null) Destroy(openingDialogueInstance.gameObject);
+            openingDialogueInstance = null;
+            DestroyTutorialSkipButton();
+            hud.SetOpeningStageVisible(false);
             hud.ClearBrakeHold();
             sessionReportSaved = false;
             nextReportSaveAttempt = 0f;
@@ -283,10 +383,13 @@ namespace Lotba.Game
             if (pointer.press.wasPressedThisFrame)
             {
                 swipeOrigin = pointer.position.ReadValue();
-                trackingSwipe = session.State == RunState.Running && !hud.IsRaceButtonAt(swipeOrigin);
+                bool onTutorialSkip = tutorialSkipButtonInstance != null &&
+                    tutorialSkipButtonInstance.ContainsScreenPoint(swipeOrigin);
+                trackingSwipe = (session.State == RunState.Running || tutorialLaneTaskActive) &&
+                    !hud.IsRaceButtonAt(swipeOrigin) && !onTutorialSkip;
             }
             if (!trackingSwipe) return;
-            if (session.State != RunState.Running) { trackingSwipe = false; return; }
+            if (session.State != RunState.Running && !tutorialLaneTaskActive) { trackingSwipe = false; return; }
             Vector2 delta = pointer.position.ReadValue() - swipeOrigin;
             // A wider tablet must not require a proportionally longer swipe.
             float gestureWidth = Mathf.Min(Screen.width, Screen.height * (9f / 16f));
@@ -334,6 +437,89 @@ namespace Lotba.Game
             }
             startRequested = true;
         }
+
+        private void ShowOpeningDialogue()
+        {
+            if (openingDialoguePrefab == null)
+            {
+                Debug.LogError("GameController is missing its Opening Dialogue Panel prefab reference.", this);
+                return;
+            }
+            openingDialogueInstance = Instantiate(openingDialoguePrefab);
+            OpeningDialogueLine[] lines = openingDialogueSequence != null
+                ? openingDialogueSequence.Lines
+                : new[] { new OpeningDialogueLine { speaker = "CAPI", text = "¡Ey! ¿Me llevás hasta los humedales?" } };
+            float typeSpeed = openingDialogueSequence != null ? openingDialogueSequence.CharactersPerSecond : 32f;
+            openingDialogueActive = true;
+            openingDialogueInstance.Present(lines, typeSpeed, () =>
+            {
+                openingDialogueActive = false;
+                openingAdvanceRequested = true;
+            });
+        }
+
+        private void BeginTutorialMotion()
+        {
+            world.ResetTrack();
+            tutorialMotion = new TutorialMotionState(settings.InitialSpeed);
+        }
+
+        private void ShowTutorialConclusion()
+        {
+            openingDialogueActive = true;
+            tutorialLaneTaskActive = false;
+            DestroyTutorialSkipButton();
+            if (openingDialogueInstance == null)
+            {
+                tutorialCompletionDialogueRequested = true;
+                return;
+            }
+
+            OpeningDialogueLine[] lines = openingDialogueSequence != null
+                ? openingDialogueSequence.CompletionLines
+                : new[] { new OpeningDialogueLine { speaker = "CAPI", text = "¡Listo! Acordate de que siempre podés frenar." } };
+            if (lines.Length == 0)
+                lines = new[] { new OpeningDialogueLine { speaker = "CAPI", text = "¡Listo! Acordate de que siempre podés frenar." } };
+            float typeSpeed = openingDialogueSequence != null ? openingDialogueSequence.CharactersPerSecond : 32f;
+            openingDialogueInstance.Present(lines, typeSpeed, () =>
+            {
+                openingDialogueActive = false;
+                tutorialCompletionDialogueRequested = true;
+            });
+        }
+
+        private void StartGameplayAfterTutorial()
+        {
+            int startingLane = tutorialMotion != null ? tutorialMotion.Lane : 1;
+            tutorialMotion = null;
+            openingDialogueActive = false;
+            tutorialLaneTaskActive = false;
+            if (openingDialogueInstance != null) openingDialogueInstance.Hide();
+            DestroyTutorialSkipButton();
+            world.ResetTrack();
+            world.PrepareGameplayOpening();
+            session.Start();
+            if (startingLane != 1) session.Move(startingLane - 1);
+            hud.SetOpeningStageVisible(false);
+        }
+
+        private void ShowTutorialSkipButton()
+        {
+            if (tutorialSkipButtonPrefab == null)
+            {
+                Debug.LogError("GameController is missing its Tutorial Skip Button prefab reference.", this);
+                return;
+            }
+            tutorialSkipButtonInstance = Instantiate(tutorialSkipButtonPrefab);
+            tutorialSkipButtonInstance.Present(() => tutorialSkipRequested = true);
+        }
+
+        private void DestroyTutorialSkipButton()
+        {
+            if (tutorialSkipButtonInstance != null) Destroy(tutorialSkipButtonInstance.gameObject);
+            tutorialSkipButtonInstance = null;
+        }
+
         private void RequestBrake() => brakeRequested = true;
         public void RequestOverloadEnd() => overloadRequested = true;
         private void ActivateTurbo()

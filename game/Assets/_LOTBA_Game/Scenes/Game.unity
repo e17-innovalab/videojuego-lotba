@@ -1471,6 +1471,8 @@ MonoBehaviour:
   - {fileID: 1124116508}
   roadStream: {fileID: 1708434622}
   worldCamera: {fileID: 265114052}
+  openingCapybaraPrefab: {fileID: 1597917261804458148, guid: 4de855328d1af8649beb2081f5ed30a7, type: 3}
+  openingCapybaraDistance: 7
   gemPrefab: {fileID: 2372746718442866254, guid: 6a5717118b1d8ab4783b577989af8f05, type: 3}
   riderShadow: {fileID: 425062163}
   wordCollectionEnabled: 1
@@ -1726,6 +1728,9 @@ MonoBehaviour:
   hud: {fileID: 5630458595054544517}
   audioFeedback: {fileID: 1969833976}
   devices: {fileID: 1969833975}
+  openingDialoguePrefab: {fileID: 195661489754484382, guid: 9e1f5f3fb5ea9164999c9710c2173f07, type: 3}
+  tutorialSkipButtonPrefab: {fileID: 2128295697382244190, guid: eaf1379490637464da30e1aa0e7223a0, type: 3}
+  openingDialogueSequence: {fileID: 11400000, guid: 023fd1e2d209ef34da3b2eca41c5afeb, type: 2}
 --- !u!82 &1969833973
 AudioSource:
   m_ObjectHideFlags: 0

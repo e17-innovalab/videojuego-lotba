@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 388ab84704e2414b8452d1aa8434cb4b, type: 3}
+  m_Name: Opening Dialogue Sequence
+  m_EditorClassIdentifier: Lotba.Game::Lotba.Game.OpeningDialogueSequence
+  charactersPerSecond: 32
+  lines:
+  - speaker: CAPI
+    text: "\xA1Ey! \xBFMe llev\xE1s hasta los humedales?"
+  - speaker: CAPI
+    text: "\xA1Gracias! Me pongo el casco y te acompa\xF1o en la mochila."
+  completionLines:
+  - speaker: CAPI
+    text: "\xA1Listo! Acordate de que siempre pod\xE9s frenar."

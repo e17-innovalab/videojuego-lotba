@@ -15,6 +15,9 @@ namespace Lotba.Game
         [SerializeField] private Transform[] pedals;
         [SerializeField] private RoadStreamer roadStream;
         [SerializeField] private Camera worldCamera;
+        [SerializeField] private GameObject openingCapybaraPrefab;
+        [SerializeField, Min(2f)] private float openingCapybaraDistance = 7f;
+        private GameObject openingCapybaraInstance;
         public Vector2 RiderScreenPosition => worldCamera.WorldToScreenPoint(rider.position + Vector3.up * 1.2f);
         private float riderDistance;
         internal const float BrakeSlideSeconds = .50f;
@@ -158,6 +161,7 @@ namespace Lotba.Game
         private Quaternion cameraRotation;
         private readonly RunnerCameraPresentation cameraPresentation = new RunnerCameraPresentation();
         private RunSession cameraSession;
+        private TutorialMotionState cameraTutorialMotion;
         private bool cameraReducedMotion, cameraBoostEnabled;
         private const float GemSpinDegreesPerSecond = 120f;
         private bool pickupEffectsEnabled = true;
@@ -732,6 +736,11 @@ namespace Lotba.Game
         }
         public void ResetTrack()
         {
+            if (openingCapybaraInstance != null)
+            {
+                Destroy(openingCapybaraInstance);
+                openingCapybaraInstance = null;
+            }
 #if UNITY_EDITOR
             lastDebugContact = null;
 #endif
@@ -751,6 +760,7 @@ namespace Lotba.Game
             roadStream.ResetRoad();
             RecenterRider(1);
             cameraSession = null;
+            cameraTutorialMotion = null;
             curtainSession = null;
             worldCamera.transform.SetLocalPositionAndRotation(cameraOrigin, cameraRotation);
             if (gemFlash != null) gemFlash.enabled = false;
@@ -795,6 +805,7 @@ namespace Lotba.Game
         public void Advance(RunSession session, float dt, bool reducedMotion, bool boostCamera = false, bool boostAura = false)
         {
             cameraSession = session;
+            cameraTutorialMotion = null;
             cameraReducedMotion = reducedMotion;
             cameraBoostEnabled = boostCamera;
             if (boostAura) turboAura?.Advance(session.BoostActive, reducedMotion, dt, settings);
@@ -952,11 +963,87 @@ namespace Lotba.Game
 
         internal void PrepareOpening()
         {
+            // Keep the title/opening scene obstacle-free. Gameplay is populated after the tutorial.
+            roadStream.Advance(0f);
+        }
+
+        public void PrepareGameplayOpening()
+        {
             using (PrepareOpeningMarker.Auto())
             {
                 SetEncounterIntensity(1f, settings.BaseObstacleIntensity);
                 PopulateAhead(0f, settings.InitialSpeed);
             }
+        }
+
+        public void AdvanceTutorial(TutorialMotionState motion, float dt, bool reducedMotion)
+        {
+            if (motion == null || rider == null) return;
+            cameraSession = null;
+            cameraTutorialMotion = motion;
+            cameraReducedMotion = reducedMotion;
+            cameraBoostEnabled = false;
+            turboAura?.Clear();
+
+            riderDistance = motion.Distance;
+            float oldX = rider.localPosition.x;
+            if (motion.Lane != visualLane)
+            {
+                laneOrigin = oldX;
+                laneTime = 0f;
+                visualLane = motion.Lane;
+                lanePoseAge = 0f;
+                lanePoseDirection = Mathf.Sign((visualLane - 1) * LaneSpacing - oldX);
+            }
+            laneTime += dt;
+            float targetX = (visualLane - 1) * LaneSpacing;
+            float blend = Mathf.Clamp01(laneTime / settings.LaneChangeTime);
+            float x = Mathf.Lerp(laneOrigin, targetX, blend * blend * (3f - 2f * blend));
+            float travel = motion.Speed * dt;
+            TrackContact step = UpdateVehicleCourse(motion.Distance, travel, oldX, x, motion.Elapsed, dt);
+            rider.localPosition = new Vector3(x, step.EndHeight, 0f);
+            RestoreRidingPose();
+            AnimateRider(false, false, (step.EndHeight - step.StartHeight) / Mathf.Max(.0001f, dt),
+                travel, reducedMotion, dt);
+            CaptureRidingPose();
+            UpdateRiderShadow(x, step.EndHeight, 0f);
+            roadStream.Advance(motion.Distance);
+        }
+
+        public void BeginOpeningPresentation()
+        {
+            if (openingCapybaraPrefab == null || rider == null) return;
+            if (openingCapybaraInstance != null) Destroy(openingCapybaraInstance);
+
+            // The backpack model is part of the authored Cyclist prefab and stays hidden
+            // until the dialogue handoff is implemented in the next tutorial milestone.
+            foreach (Transform child in rider.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == "Carpincho") child.gameObject.SetActive(false);
+            }
+
+            Vector3 position = rider.position + rider.forward * openingCapybaraDistance;
+            position.y = 0f;
+            openingCapybaraInstance = Instantiate(openingCapybaraPrefab, position,
+                Quaternion.LookRotation(rider.position - position, Vector3.up), transform);
+        }
+
+        public void CompleteOpeningPresentation()
+        {
+            if (openingCapybaraInstance != null)
+            {
+                Destroy(openingCapybaraInstance);
+                openingCapybaraInstance = null;
+            }
+            foreach (Transform child in rider.GetComponentsInChildren<Transform>(true))
+            {
+                if (child.name == "Carpincho")
+                {
+                    child.gameObject.SetActive(true);
+                    return;
+                }
+            }
+            Debug.LogWarning("Cyclist prefab has no child named 'Carpincho' to show after opening.", rider);
         }
 
         private void PopulateAhead(float distance, float speed)
@@ -1036,17 +1123,20 @@ namespace Lotba.Game
         {
             // Adapt game state here; the reusable camera owns no session or simulation clock.
             // Finished runs relinquish ownership to the brake-slide presentation.
-            if (cameraSession == null || cameraSession.State == RunState.Finished || worldCamera == null) return;
+            if (worldCamera == null || (cameraSession == null && cameraTutorialMotion == null) ||
+                (cameraSession != null && cameraSession.State == RunState.Finished)) return;
             cameraPresentation.FollowStrength = settings.CameraFollowStrength;
             cameraPresentation.FollowTime = settings.CameraFollowTime;
             cameraPresentation.BoostPullback = settings.BoostCameraPullback;
             cameraPresentation.BoostBlendRate = settings.BoostCameraBlendRate;
             cameraPresentation.BoostFieldOfView = settings.BoostCameraFieldOfView;
-            float pace = cameraSession.Speed - cameraSession.BoostSpeedBonus;
+            float pace = cameraTutorialMotion != null
+                ? cameraTutorialMotion.Speed
+                : cameraSession.Speed - cameraSession.BoostSpeedBonus;
             cameraPresentation.Step(worldCamera.transform.localPosition, cameraOrigin, rider.localPosition.x,
                 courseFallSpeed > 0f ? rider.localPosition.y : courseJumpBase, referenceFieldOfView,
                 Mathf.InverseLerp(settings.InitialSpeed, settings.CruiseSpeed, pace), cameraReducedMotion,
-                cameraBoostEnabled, cameraSession.BoostActive && !cameraSession.OfferPending, dt,
+                cameraBoostEnabled, cameraSession != null && cameraSession.BoostActive && !cameraSession.OfferPending, dt,
                 out Vector3 position, out float fov);
             worldCamera.transform.localPosition = position;
             SetFieldOfView(fov);
