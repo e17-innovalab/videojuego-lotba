@@ -29,6 +29,12 @@ namespace Lotba.Game
             nextElevatedDistance = 180f;
         }
 
+        public void SetInitialSafeLane(int lane, float firstObstacleDistance)
+        {
+            currentSafeLane = Mathf.Clamp(lane, 0, 2);
+            nextObstacleDistance = Mathf.Max(nextObstacleDistance, firstObstacleDistance);
+        }
+
         public void BeginRecoveryChallenge(float startDistance, float firstAerialDelay)
         {
             nextObstacleDistance = Mathf.Ceil(startDistance / TrackScheduler.GridStep) * TrackScheduler.GridStep

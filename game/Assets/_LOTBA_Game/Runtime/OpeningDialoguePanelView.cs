@@ -11,6 +11,10 @@ namespace Lotba.Game
         [SerializeField] private TMP_Text message;
         [SerializeField] private TMP_Text continueHint;
         [SerializeField] private UnityEngine.UI.Button continueButton;
+        [SerializeField] private UnityEngine.UI.Image portrait;
+        [SerializeField] private UnityEngine.UI.Image portraitForeground;
+        [SerializeField] private Sprite defaultPortrait;
+        [SerializeField] private GameObject continueIndicator;
 
         private OpeningDialogueLine[] lines = Array.Empty<OpeningDialogueLine>();
         private Action completed;
@@ -36,7 +40,8 @@ namespace Lotba.Game
             lineIndex = 0;
             charactersPerSecond = Mathf.Max(1f, typeSpeed);
             instructionOnly = false;
-            if (continueHint != null) continueHint.text = "TOCÁ PARA CONTINUAR";
+            if (continueHint != null) continueHint.text = string.Empty;
+            if (continueIndicator != null) continueIndicator.SetActive(true);
             if (continueButton != null)
             {
                 continueButton.interactable = true;
@@ -48,25 +53,26 @@ namespace Lotba.Game
                 FinishDialogue();
                 return;
             }
-            ShowLine(lineIndex);
             gameObject.SetActive(true);
+            ShowLine(lineIndex);
         }
 
-        public void PresentInstruction(string speakerName, string text, string hint, float typeSpeed)
+        public void PresentInstruction(OpeningDialogueLine line, string hint, float typeSpeed)
         {
             completed = null;
-            lines = new[] { new OpeningDialogueLine { speaker = speakerName, text = text } };
+            lines = new[] { line };
             lineIndex = 0;
             charactersPerSecond = Mathf.Max(1f, typeSpeed);
             instructionOnly = true;
             if (continueHint != null) continueHint.text = hint;
+            if (continueIndicator != null) continueIndicator.SetActive(false);
             if (continueButton != null)
             {
                 continueButton.onClick.RemoveListener(AdvanceFromContinueButton);
                 continueButton.interactable = false;
             }
-            ShowLine(0);
             gameObject.SetActive(true);
+            ShowLine(0);
         }
 
         public bool IsContinueButtonAt(Vector2 point) => continueButton != null && continueButton.isActiveAndEnabled &&
@@ -104,9 +110,13 @@ namespace Lotba.Game
         {
             OpeningDialogueLine line = lines[index];
             if (speaker != null) speaker.text = line.speaker;
+            Sprite currentPortrait = line.portrait != null ? line.portrait : defaultPortrait;
+            if (portrait != null) portrait.sprite = currentPortrait;
+            if (portraitForeground != null) portraitForeground.sprite = currentPortrait;
             if (message != null)
             {
                 message.text = line.text ?? string.Empty;
+                message.maxVisibleCharacters = int.MaxValue;
                 message.ForceMeshUpdate();
                 message.maxVisibleCharacters = 0;
                 characterProgress = 0f;

@@ -80,6 +80,11 @@ namespace Lotba.Game
             letterSpawner.Reset(baseSeed);
         }
 
+        public void SetInitialSafeLane(int lane, float firstObstacleDistance) =>
+            obstacleSpawner.SetInitialSafeLane(lane, firstObstacleDistance);
+
+        public void SetInitialContentDistance(float distance) => gemSpawner.SetInitialDistance(distance);
+
         public void NotifyRecoveryEntered(float startDistance, float endDistance, float exitBreathMetres = 0f)
         {
             recoveryStartDistance = startDistance;

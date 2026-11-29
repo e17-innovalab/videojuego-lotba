@@ -33,6 +33,12 @@ namespace Lotba.Game
             populatedSurfaces.Clear();
         }
 
+        public void SetInitialDistance(float distance)
+        {
+            nextGemDistance = Mathf.Max(nextGemDistance,
+                Mathf.Ceil(Mathf.Max(0f, distance) / TrackScheduler.GridStep) * TrackScheduler.GridStep);
+        }
+
         public void Populate(in GenerationContext context, TrackScheduler scheduler)
         {
             // Si la zona activa prohíbe gemas comunes (ej. zona de recupero), no generar nada y asegurar que el cursor salte más allá del final de recupero

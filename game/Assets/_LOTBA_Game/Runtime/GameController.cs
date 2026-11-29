@@ -28,6 +28,15 @@ namespace Lotba.Game
         private bool tutorialLaneTaskActive;
         private bool tutorialSkipRequested;
         private bool tutorialCompletionDialogueRequested;
+        private bool tutorialGemPathCompletedRequested;
+        private bool tutorialTurboReadyRequested;
+        private bool tutorialBoostCharging;
+        private bool tutorialTurboReady;
+        private bool? tutorialJumpResultRequested;
+        private int tutorialGemCount;
+        private int tutorialBoostCharge;
+        private long tutorialPoints;
+        private GameHud.TutorialHudStage tutorialHudStage;
         private bool overloadRequested;
         private int laneRequested;
         private bool? speedChoiceRequested;
@@ -71,6 +80,9 @@ namespace Lotba.Game
             hud.TurboRequested += ActivateTurbo;
             hud.UiClicked += audioFeedback.PlayUiClick;
             world.GemFeedback += OnGem;
+            world.TutorialGemCollected += OnTutorialGemCollected;
+            world.TutorialGemPathCompleted += OnTutorialGemPathCompleted;
+            world.TutorialJumpChallengeCompleted += OnTutorialJumpChallengeCompleted;
             world.PinkGemMissed += OnPinkGemMissed;
             world.ImpactFeedback += OnImpact;
             world.LetterCollected += OnLetterCollected;
@@ -107,18 +119,19 @@ namespace Lotba.Game
                 bool onContinue = openingDialogueInstance != null && openingDialogueInstance.IsContinueButtonAt(point);
                 if (!onSkip && !onContinue) openingDialogueInstance?.AdvanceFromScreenTap();
             }
-            if (hud.OpeningStageVisible && !tutorialLaneTaskActive)
+            if (hud.OpeningStageVisible && tutorialMotion == null)
             {
                 if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) RequestPause();
                 return;
             }
-            if (tutorialLaneTaskActive)
+            if (tutorialMotion != null)
             {
                 ReadSwipe();
                 if (keyboard != null)
                 {
                     if (keyboard.leftArrowKey.wasPressedThisFrame || keyboard.aKey.wasPressedThisFrame) RequestLane(-1);
                     if (keyboard.rightArrowKey.wasPressedThisFrame || keyboard.dKey.wasPressedThisFrame) RequestLane(1);
+                    if (keyboard.upArrowKey.wasPressedThisFrame || keyboard.wKey.wasPressedThisFrame) jumpRequested = true;
                 }
                 return;
             }
@@ -163,9 +176,17 @@ namespace Lotba.Game
                 tutorialSkipRequested = false;
                 openingAdvanceRequested = false;
                 tutorialLaneTaskActive = false;
+                tutorialBoostCharging = false;
+                tutorialTurboReady = false;
+                tutorialHudStage = GameHud.TutorialHudStage.Hidden;
+                tutorialGemPathCompletedRequested = false;
+                tutorialTurboReadyRequested = false;
+                tutorialJumpResultRequested = null;
+                DestroyTutorialSkipButton();
+                world.ClearTutorialItems();
                 world.CompleteOpeningPresentation();
                 if (tutorialMotion == null) BeginTutorialMotion();
-                ShowTutorialConclusion();
+                ShowTutorialConclusion(skipped: true);
             }
             if (openingAdvanceRequested && session.State == RunState.Ready)
             {
@@ -174,15 +195,39 @@ namespace Lotba.Game
                 BeginTutorialMotion();
                 tutorialLaneTaskActive = true;
                 openingDialogueActive = true;
-                if (openingDialogueInstance != null)
-                    openingDialogueInstance.PresentInstruction("CAPI", "Deslizá a un lado para moverte",
-                        "DESLIZÁ A IZQUIERDA O DERECHA", openingDialogueSequence != null
-                            ? openingDialogueSequence.CharactersPerSecond : 32f);
+                PresentTutorialInstruction(TutorialDialogueKey.SlidePrompt,
+                    "Deslizá a un lado para moverte", "DESLIZÁ A IZQUIERDA O DERECHA");
             }
             if (tutorialCompletionDialogueRequested && session.State == RunState.Ready)
             {
                 tutorialCompletionDialogueRequested = false;
                 StartGameplayAfterTutorial();
+            }
+            if (tutorialGemPathCompletedRequested && tutorialMotion != null)
+            {
+                tutorialGemPathCompletedRequested = false;
+                if (tutorialBoostCharging) StartTutorialBoostGemPath();
+                else
+                {
+                    TutorialDialogueKey result = tutorialGemCount >=
+                        (openingDialogueSequence != null ? openingDialogueSequence.TutorialGemLanePath.Length : 9)
+                        ? TutorialDialogueKey.GemsAll
+                        : tutorialGemCount > 0 ? TutorialDialogueKey.GemsSome : TutorialDialogueKey.GemsNone;
+                    PresentTutorialDialogue(result, ShowTutorialJumpInstruction);
+                }
+            }
+            if (tutorialTurboReadyRequested && tutorialMotion != null)
+            {
+                tutorialTurboReadyRequested = false;
+                PresentTutorialInstruction(TutorialDialogueKey.TurboReady,
+                    "¡Carga completa! Tocá el botón amarillo.", "TOCÁ EL BOTÓN AMARILLO");
+            }
+            if (tutorialJumpResultRequested.HasValue && tutorialMotion != null)
+            {
+                bool succeeded = tutorialJumpResultRequested.Value;
+                tutorialJumpResultRequested = null;
+                PresentTutorialDialogue(succeeded ? TutorialDialogueKey.JumpSuccess : TutorialDialogueKey.JumpFailure,
+                    ShowTutorialFeatureIntroductions);
             }
             else if (startRequested && session.State == RunState.Finished)
             {
@@ -193,16 +238,24 @@ namespace Lotba.Game
                 ShowTutorialSkipButton();
                 ShowOpeningDialogue();
             }
-            if (tutorialLaneTaskActive && laneRequested != 0)
+            if (tutorialMotion != null && laneRequested != 0)
             {
                 int tutorialDirection = laneRequested;
                 laneRequested = 0;
                 if (tutorialMotion != null && tutorialMotion.ChangeLane(tutorialDirection))
                 {
-                    tutorialLaneTaskActive = false;
                     audioFeedback.PlayLaneSlide();
-                    ShowTutorialConclusion();
+                    if (tutorialLaneTaskActive)
+                    {
+                        tutorialLaneTaskActive = false;
+                        ShowTutorialGemIntroduction();
+                    }
                 }
+            }
+            if (tutorialMotion != null && jumpRequested)
+            {
+                jumpRequested = false;
+                world.TryJump(tutorialMotion.Elapsed);
             }
             float presentationStep = Mathf.Min(Time.unscaledDeltaTime, .15f);
             if (tutorialMotion != null)
@@ -353,6 +406,8 @@ namespace Lotba.Game
             startRequested = brakeRequested = jumpRequested = pauseRequested = menuRequested = false; laneRequested = 0;
             hud.SetSpeedLinesOrigin(world.RiderScreenPosition);
             hud.Render(session, settings, muted, devices, IsHighQuality);
+            hud.RenderTutorialHud(tutorialHudStage, tutorialGemCount, tutorialPoints,
+                tutorialBoostCharge / (float)Mathf.Max(1, settings.TurboChargeGems), tutorialTurboReady);
         }
         private void ResetRun(bool start)
         {
@@ -360,6 +415,15 @@ namespace Lotba.Game
             openingAdvanceRequested = false;
             openingDialogueActive = false;
             tutorialLaneTaskActive = false;
+            tutorialGemPathCompletedRequested = false;
+            tutorialJumpResultRequested = null;
+            tutorialGemCount = 0;
+            tutorialBoostCharge = 0;
+            tutorialPoints = 0;
+            tutorialBoostCharging = false;
+            tutorialTurboReady = false;
+            tutorialTurboReadyRequested = false;
+            tutorialHudStage = GameHud.TutorialHudStage.Hidden;
             tutorialSkipRequested = false;
             tutorialCompletionDialogueRequested = false;
             tutorialMotion = null;
@@ -385,11 +449,11 @@ namespace Lotba.Game
                 swipeOrigin = pointer.position.ReadValue();
                 bool onTutorialSkip = tutorialSkipButtonInstance != null &&
                     tutorialSkipButtonInstance.ContainsScreenPoint(swipeOrigin);
-                trackingSwipe = (session.State == RunState.Running || tutorialLaneTaskActive) &&
+                trackingSwipe = (session.State == RunState.Running || tutorialMotion != null) &&
                     !hud.IsRaceButtonAt(swipeOrigin) && !onTutorialSkip;
             }
             if (!trackingSwipe) return;
-            if (session.State != RunState.Running && !tutorialLaneTaskActive) { trackingSwipe = false; return; }
+            if (session.State != RunState.Running && tutorialMotion == null) { trackingSwipe = false; return; }
             Vector2 delta = pointer.position.ReadValue() - swipeOrigin;
             // A wider tablet must not require a proportionally longer swipe.
             float gestureWidth = Mathf.Min(Screen.width, Screen.height * (9f / 16f));
@@ -464,7 +528,7 @@ namespace Lotba.Game
             tutorialMotion = new TutorialMotionState(settings.InitialSpeed);
         }
 
-        private void ShowTutorialConclusion()
+        private void ShowTutorialConclusion(bool skipped = false)
         {
             openingDialogueActive = true;
             tutorialLaneTaskActive = false;
@@ -476,7 +540,8 @@ namespace Lotba.Game
             }
 
             OpeningDialogueLine[] lines = openingDialogueSequence != null
-                ? openingDialogueSequence.CompletionLines
+                ? GetTutorialDialogue(skipped ? TutorialDialogueKey.SkipReminder : TutorialDialogueKey.BrakeReminder,
+                    openingDialogueSequence.CompletionLines)
                 : new[] { new OpeningDialogueLine { speaker = "CAPI", text = "¡Listo! Acordate de que siempre podés frenar." } };
             if (lines.Length == 0)
                 lines = new[] { new OpeningDialogueLine { speaker = "CAPI", text = "¡Listo! Acordate de que siempre podés frenar." } };
@@ -488,17 +553,147 @@ namespace Lotba.Game
             });
         }
 
+        private void ShowTutorialJumpInstruction()
+        {
+            if (tutorialMotion != null)
+            {
+                world.BeginTutorialJumpChallenge(tutorialMotion.Distance + Mathf.Max(45f, settings.InitialSpeed * 1.7f),
+                    openingDialogueSequence != null ? openingDialogueSequence.TutorialCone : null,
+                    openingDialogueSequence != null ? openingDialogueSequence.TutorialConeRows : 3,
+                    openingDialogueSequence != null ? openingDialogueSequence.TutorialConeRowSpacing : 8f);
+            }
+            openingDialogueActive = true;
+            PresentTutorialInstruction(TutorialDialogueKey.JumpPrompt,
+                "¡Bien! Ahora probá saltar.", "DESLIZÁ HACIA ARRIBA");
+        }
+
+        private void ShowTutorialGemIntroduction()
+        {
+            tutorialGemCount = 0;
+            tutorialHudStage = GameHud.TutorialHudStage.Gems;
+            PresentTutorialDialogue(TutorialDialogueKey.GemsIntroduction, () =>
+            {
+                if (tutorialMotion == null) return;
+                int[] lanes = openingDialogueSequence != null
+                    ? openingDialogueSequence.TutorialGemLanePath : new[] { 0, 0, 1, 1, 2, 2, 1, 1, 0 };
+                float spacing = openingDialogueSequence != null ? openingDialogueSequence.TutorialGemSpacing : 8f;
+                float start = tutorialMotion.Distance + Mathf.Max(20f, tutorialMotion.Speed * 1.2f);
+                world.BeginTutorialGemPath(start, spacing, lanes);
+                PresentTutorialInstruction(TutorialDialogueKey.GemsPathPrompt,
+                    "Seguí el camino y juntá las gemas que puedas.", "SEGUÍ EL CAMINO DE GEMAS");
+            });
+        }
+
+        private void ShowTutorialFeatureIntroductions()
+        {
+            tutorialHudStage = GameHud.TutorialHudStage.Points;
+            PresentTutorialDialogue(TutorialDialogueKey.PinkGemsIntroduction, () =>
+                PresentTutorialDialogue(TutorialDialogueKey.RecoveryGemIntroduction, () =>
+                    PresentTutorialDialogue(TutorialDialogueKey.TurboIntroduction, BeginTutorialTurboCharge)));
+        }
+
+        private void BeginTutorialTurboCharge()
+        {
+            if (tutorialMotion == null) return;
+            tutorialHudStage = GameHud.TutorialHudStage.Boost;
+            int chargeGoal = settings.TurboChargeGems;
+            tutorialBoostCharge = Mathf.Max(1, chargeGoal / 2);
+            tutorialBoostCharging = true;
+            PresentTutorialInstruction(TutorialDialogueKey.TurboChargePrompt,
+                "Juntá algunas gemas más para completar la carga.", "JUNTÁ GEMAS PARA CARGAR EL TURBO");
+            StartTutorialBoostGemPath();
+        }
+
+        private void StartTutorialBoostGemPath()
+        {
+            if (tutorialMotion == null || !tutorialBoostCharging) return;
+            int remaining = Mathf.Max(1, settings.TurboChargeGems - tutorialBoostCharge);
+            int[] pattern = openingDialogueSequence != null
+                ? openingDialogueSequence.TutorialGemLanePath : new[] { 0, 0, 1, 1, 2, 2, 1, 1, 0 };
+            if (pattern.Length == 0) pattern = new[] { 1 };
+            int[] lanes = new int[remaining];
+            for (int i = 0; i < lanes.Length; i++) lanes[i] = pattern[i % pattern.Length];
+            float spacing = openingDialogueSequence != null ? openingDialogueSequence.TutorialGemSpacing : 8f;
+            float start = tutorialMotion.Distance + Mathf.Max(20f, tutorialMotion.Speed * .8f);
+            world.BeginTutorialGemPath(start, spacing, lanes);
+        }
+
+        private void PresentTutorialDialogue(TutorialDialogueKey key, System.Action onCompleted)
+        {
+            OpeningDialogueLine[] lines = GetTutorialDialogue(key);
+            if (openingDialogueInstance == null || lines == null || lines.Length == 0)
+            {
+                onCompleted?.Invoke();
+                return;
+            }
+
+            openingDialogueActive = true;
+            openingDialogueInstance.Present(lines,
+                openingDialogueSequence != null ? openingDialogueSequence.CharactersPerSecond : 32f,
+                () =>
+                {
+                    openingDialogueActive = false;
+                    onCompleted?.Invoke();
+                });
+        }
+
+        private void OnTutorialGemCollected()
+        {
+            tutorialGemCount++;
+            tutorialPoints += 10;
+            if (!tutorialBoostCharging) return;
+            tutorialBoostCharge++;
+            if (tutorialBoostCharge >= settings.TurboChargeGems)
+            {
+                tutorialBoostCharge = settings.TurboChargeGems;
+                tutorialBoostCharging = false;
+                tutorialTurboReady = true;
+                world.ClearTutorialItems();
+                tutorialTurboReadyRequested = true;
+            }
+        }
+
+        private void OnTutorialGemPathCompleted() => tutorialGemPathCompletedRequested = true;
+        private void OnTutorialJumpChallengeCompleted(bool succeeded) => tutorialJumpResultRequested = succeeded;
+
+        private OpeningDialogueLine[] GetTutorialDialogue(TutorialDialogueKey key,
+            OpeningDialogueLine[] fallback = null)
+        {
+            TutorialDialogueEntry entry = openingDialogueSequence != null
+                ? openingDialogueSequence.GetDialogue(key) : null;
+            return entry != null && entry.Lines.Length > 0 ? entry.Lines : fallback;
+        }
+
+        private void PresentTutorialInstruction(TutorialDialogueKey key, string fallbackText, string fallbackHint)
+        {
+            if (openingDialogueInstance == null) return;
+            TutorialDialogueEntry entry = openingDialogueSequence != null
+                ? openingDialogueSequence.GetDialogue(key) : null;
+            OpeningDialogueLine line = entry != null && entry.Lines.Length > 0
+                ? entry.Lines[0]
+                : new OpeningDialogueLine { speaker = "CAPI", text = fallbackText };
+            string hint = entry != null && !string.IsNullOrWhiteSpace(entry.prompt) ? entry.prompt : fallbackHint;
+            openingDialogueActive = true;
+            openingDialogueInstance.PresentInstruction(line, hint,
+                openingDialogueSequence != null ? openingDialogueSequence.CharactersPerSecond : 32f);
+        }
+
         private void StartGameplayAfterTutorial()
         {
             int startingLane = tutorialMotion != null ? tutorialMotion.Lane : 1;
+            float tutorialWorldDistance = tutorialMotion != null ? tutorialMotion.Distance : 0f;
             tutorialMotion = null;
             openingDialogueActive = false;
             tutorialLaneTaskActive = false;
+            tutorialBoostCharging = false;
+            tutorialTurboReady = false;
+            tutorialHudStage = GameHud.TutorialHudStage.Hidden;
             if (openingDialogueInstance != null) openingDialogueInstance.Hide();
             DestroyTutorialSkipButton();
-            world.ResetTrack();
-            world.PrepareGameplayOpening();
+            world.ClearTutorialItems();
+            world.BeginGameplayAfterTutorial(tutorialWorldDistance, startingLane);
             session.Start();
+            world.PrepareGameplayOpening();
             if (startingLane != 1) session.Move(startingLane - 1);
             hud.SetOpeningStageVisible(false);
         }
@@ -524,6 +719,16 @@ namespace Lotba.Game
         public void RequestOverloadEnd() => overloadRequested = true;
         private void ActivateTurbo()
         {
+            if (tutorialMotion != null && tutorialTurboReady)
+            {
+                tutorialTurboReady = false;
+                tutorialMotion.ActivateBoost(settings.ManualTurbo.Capture().DurationSeconds,
+                    settings.ManualTurbo.Capture().SpeedBonus);
+                audioFeedback.PlayBoostButton();
+                audioFeedback.PlayBoostStart();
+                PresentTutorialDialogue(TutorialDialogueKey.TurboRisk, () => ShowTutorialConclusion());
+                return;
+            }
             if (!brakeRequested && !hud.SettingsOpen && session.TryActivateTurbo())
             {
                 audioFeedback.PlayBoostButton();
@@ -631,6 +836,9 @@ namespace Lotba.Game
             hud.TurboRequested -= ActivateTurbo;
             hud.UiClicked -= audioFeedback.PlayUiClick;
             world.GemFeedback -= OnGem;
+            world.TutorialGemCollected -= OnTutorialGemCollected;
+            world.TutorialGemPathCompleted -= OnTutorialGemPathCompleted;
+            world.TutorialJumpChallengeCompleted -= OnTutorialJumpChallengeCompleted;
             world.PinkGemMissed -= OnPinkGemMissed;
             world.ImpactFeedback -= OnImpact;
             world.LetterCollected -= OnLetterCollected;

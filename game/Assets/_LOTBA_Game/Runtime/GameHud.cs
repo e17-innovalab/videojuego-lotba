@@ -6,6 +6,7 @@ namespace Lotba.Game
     /// <summary>Scene UI bindings. Configuration exposes only implemented, available capabilities.</summary>
     public sealed partial class GameHud : MonoBehaviour
     {
+        public enum TutorialHudStage { Hidden, Gems, Points, Boost }
         [SerializeField] private TMPro.TMP_Text developmentLabel, identityFooter, buildVersion;
         [SerializeField] private GameObject readyPanel, pausePanel, resultPanel, raceHud, controls, settingsPanel;
         [SerializeField] private GameObject readyMenuButtons;
@@ -24,6 +25,14 @@ namespace Lotba.Game
         private Vector2 soundOnMin, soundOnMax;
         [SerializeField] private TMPro.TMP_Text score, gems, resultTitle;
         private GameObject scoreCounterRoot, gemCounterRoot;
+        private TutorialHudStage tutorialHudStage;
+        private bool tutorialHudMaskApplied;
+        private readonly System.Collections.Generic.Dictionary<GameObject, bool> tutorialHudOriginalStates =
+            new System.Collections.Generic.Dictionary<GameObject, bool>();
+        private int tutorialGemCount;
+        private long tutorialPoints;
+        private float tutorialBoostFill;
+        private bool tutorialTurboReady;
         [SerializeField] private TMPro.TMP_Text resultPoints;
         [SerializeField] private TMPro.TMP_Text[] resultRows = new TMPro.TMP_Text[6];
         [SerializeField] private UnityEngine.UI.Image endingBackground;
@@ -77,6 +86,16 @@ namespace Lotba.Game
         public bool SettingsOpen { get; private set; }
         public bool OpeningStageVisible { get; private set; }
         public void SetOpeningStageVisible(bool visible) => OpeningStageVisible = visible;
+        public void RenderTutorialHud(TutorialHudStage stage, int collectedGems, long points,
+            float boostFill, bool turboReady)
+        {
+            tutorialHudStage = stage;
+            tutorialGemCount = Mathf.Max(0, collectedGems);
+            tutorialPoints = Math.Max(0, points);
+            tutorialBoostFill = Mathf.Clamp01(boostFill);
+            tutorialTurboReady = turboReady;
+            ApplyTutorialHudMask();
+        }
         [SerializeField] private RunTelemetryPanel telemetryPanel;
         [SerializeField] private JourneyAdminPanel journeyAdminPanel;
         [SerializeField] private UnityEngine.UI.Button journeyAdminButton;
@@ -376,7 +395,8 @@ namespace Lotba.Game
                 RenderEnding(session.Ending, openingEnding, settings, session.BrakeMode);
             }
             else resultPanel.SetActive(false);
-            raceHud.SetActive(active); controls.SetActive(active);
+            raceHud.SetActive(active || tutorialHudStage != TutorialHudStage.Hidden);
+            controls.SetActive(active && tutorialHudStage == TutorialHudStage.Hidden);
             if (brake != null) brake.gameObject.SetActive(!OpeningStageVisible && active);
             if (scoreCounterRoot != null) scoreCounterRoot.SetActive(!session.RecoveryActive);
             if (gemCounterRoot != null) gemCounterRoot.SetActive(!session.RecoveryActive);
@@ -473,6 +493,83 @@ namespace Lotba.Game
                 resultRows[4].text = $"Aceleraste {ResultHighlight(Times(session.VoluntaryBoosts + session.SpeedUpgrades), settings.Brand.Yellow)}";
                 if (resultRows.Length > 5 && resultRows[5] != null)
                     resultRows[5].text = $"Racha máxima {ResultHighlight($"×{session.BestPinkGemStreak}", settings.Brand.Yellow)}";
+            }
+            ApplyTutorialHudMask();
+        }
+
+        private void ApplyTutorialHudMask()
+        {
+            if (tutorialHudStage == TutorialHudStage.Hidden)
+            {
+                if (tutorialHudMaskApplied)
+                {
+                    foreach (var state in tutorialHudOriginalStates)
+                        if (state.Key != null) state.Key.SetActive(state.Value);
+                    tutorialHudOriginalStates.Clear();
+                }
+                tutorialHudMaskApplied = false;
+                return;
+            }
+            if (!tutorialHudMaskApplied) CaptureTutorialHudStates(raceHud.transform);
+            tutorialHudMaskApplied = true;
+            raceHud.SetActive(true);
+            controls.SetActive(false);
+
+            var keep = new System.Collections.Generic.List<Transform>(6);
+            if (gemCounterRoot != null) keep.Add(gemCounterRoot.transform);
+            bool showPoints = tutorialHudStage == TutorialHudStage.Points || tutorialHudStage == TutorialHudStage.Boost;
+            bool showBoost = tutorialHudStage == TutorialHudStage.Boost;
+            if (showPoints)
+            {
+                if (scoreCounterRoot != null) keep.Add(scoreCounterRoot.transform);
+                if (pinkGemBadge != null) keep.Add(pinkGemBadge);
+            }
+            if (showBoost)
+            {
+                if (turboButton != null) keep.Add(turboButton.transform);
+                if (turboFill != null) keep.Add(turboFill.transform);
+            }
+            ApplyTutorialHudBranch(raceHud.transform, keep);
+            if (gemCounterRoot != null) gemCounterRoot.SetActive(true);
+            if (showPoints && scoreCounterRoot != null)
+                scoreCounterRoot.SetActive(true);
+            if (showPoints && pinkGemBadge != null)
+            {
+                pinkGemBadge.gameObject.SetActive(true);
+                if (pinkGemMultiplier != null) pinkGemMultiplier.text = "×1";
+            }
+            if (showBoost && turboFill != null)
+                turboFill.fillAmount = tutorialBoostFill;
+            if (showBoost && turboButton != null) turboButton.interactable = tutorialTurboReady;
+            if (gems != null) gems.text = $"{tutorialGemCount} ×";
+            if (score != null) score.text = tutorialPoints.ToString();
+        }
+
+        private static void ApplyTutorialHudBranch(Transform parent, System.Collections.Generic.List<Transform> keep)
+        {
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                bool containsTarget = false;
+                bool isTarget = false;
+                foreach (Transform target in keep)
+                {
+                    if (target == null) continue;
+                    if (target == child) isTarget = true;
+                    if (target == child || target.IsChildOf(child)) containsTarget = true;
+                }
+                child.gameObject.SetActive(containsTarget);
+                if (containsTarget && !isTarget) ApplyTutorialHudBranch(child, keep);
+            }
+        }
+
+        private void CaptureTutorialHudStates(Transform parent)
+        {
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                tutorialHudOriginalStates[child.gameObject] = child.gameObject.activeSelf;
+                CaptureTutorialHudStates(child);
             }
         }
 

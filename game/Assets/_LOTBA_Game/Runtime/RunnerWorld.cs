@@ -156,12 +156,15 @@ namespace Lotba.Game
         private readonly JumpArc jump = new JumpArc();
         private readonly List<TrackItem> items = new List<TrackItem>(256);
         private readonly List<Crossing> crossings = new List<Crossing>(16);
+        private bool tutorialGemPathActive, tutorialJumpChallengeActive, tutorialJumpHadCollision, tutorialJumpStarted;
+        private float tutorialGemPathEndDistance, tutorialJumpChallengeEndDistance;
         private Quaternion[] wheelOrigins;
         private Vector3 cameraOrigin;
         private Quaternion cameraRotation;
         private readonly RunnerCameraPresentation cameraPresentation = new RunnerCameraPresentation();
         private RunSession cameraSession;
         private TutorialMotionState cameraTutorialMotion;
+        private float worldDistanceOffset;
         private bool cameraReducedMotion, cameraBoostEnabled;
         private const float GemSpinDegreesPerSecond = 120f;
         private bool pickupEffectsEnabled = true;
@@ -644,6 +647,8 @@ namespace Lotba.Game
             depthBendStrength = enabled ? strength : 0f;
         }
         public event Action<int, bool> GemFeedback;
+        public event Action TutorialGemCollected;
+        public event Action<bool> TutorialJumpChallengeCompleted;
         public event Action<bool, bool> PinkGemMissed;
         public event Action<bool, int, bool> ImpactFeedback;
         public RouteDefinition Route => roadStream.Route;
@@ -661,6 +666,7 @@ namespace Lotba.Game
             public bool Pink;
             public bool PinkGemApproached;
             public int PinkDodgeEncounter;
+            public bool TutorialItem;
             public MeshRenderer GemMesh;
             public Vector3 GemRestScale;
             public SpriteRenderer GemGlow;
@@ -759,6 +765,11 @@ namespace Lotba.Game
             surfaceViews.Clear();
             roadStream.ResetRoad();
             RecenterRider(1);
+            worldDistanceOffset = 0f;
+            tutorialGemPathActive = false;
+            tutorialJumpChallengeActive = false;
+            tutorialJumpHadCollision = false;
+            tutorialJumpStarted = false;
             cameraSession = null;
             cameraTutorialMotion = null;
             curtainSession = null;
@@ -800,6 +811,7 @@ namespace Lotba.Game
         {
             if (courseFallSpeed != 0f || !jump.TryStart(time)) return false;
             takeoffAge = 0f;
+            if (tutorialJumpChallengeActive) tutorialJumpStarted = true;
             return true;
         }
         public void Advance(RunSession session, float dt, bool reducedMotion, bool boostCamera = false, bool boostAura = false)
@@ -832,7 +844,7 @@ namespace Lotba.Game
                 (step.EndHeight - step.StartHeight) / dt, visualTravel, reducedMotion, dt);
             CaptureRidingPose();
             UpdateRiderShadow(x, step.EndHeight, 0f);
-            roadStream.Advance(session.Distance);
+            roadStream.Advance(session.Distance, worldDistanceOffset + session.Distance);
             crossings.Clear();
             bool spinGems = pickupEffectsEnabled && !reducedMotion;
             Quaternion gemRotation = spinGems
@@ -964,7 +976,21 @@ namespace Lotba.Game
         internal void PrepareOpening()
         {
             // Keep the title/opening scene obstacle-free. Gameplay is populated after the tutorial.
-            roadStream.Advance(0f);
+            roadStream.Advance(0f, 0f);
+        }
+
+        public void BeginGameplayAfterTutorial(float tutorialWorldDistance, int startingLane)
+        {
+            worldDistanceOffset = Mathf.Max(0f, tutorialWorldDistance);
+            safeLane = Mathf.Clamp(startingLane, 0, 2);
+            float firstObstacleDistance = Mathf.Max(35f,
+                roadStream.VisibilityDistance + settings.PatternVisibilityMargin);
+            trackScheduler.SetInitialSafeLane(safeLane, firstObstacleDistance);
+            trackScheduler.SetInitialContentDistance(firstObstacleDistance);
+            riderDistance = 0f;
+            cameraSession = null;
+            cameraTutorialMotion = null;
+            roadStream.Advance(0f, worldDistanceOffset);
         }
 
         public void PrepareGameplayOpening()
@@ -1003,11 +1029,107 @@ namespace Lotba.Game
             TrackContact step = UpdateVehicleCourse(motion.Distance, travel, oldX, x, motion.Elapsed, dt);
             rider.localPosition = new Vector3(x, step.EndHeight, 0f);
             RestoreRidingPose();
-            AnimateRider(false, false, (step.EndHeight - step.StartHeight) / Mathf.Max(.0001f, dt),
+            AnimateRider(motion.BoostActive, jump.HeightAt(motion.Elapsed) > 0f || courseFallSpeed > 0f,
+                (step.EndHeight - step.StartHeight) / Mathf.Max(.0001f, dt),
                 travel, reducedMotion, dt);
             CaptureRidingPose();
             UpdateRiderShadow(x, step.EndHeight, 0f);
-            roadStream.Advance(motion.Distance);
+            for (int i = 0; i < items.Count; i++)
+            {
+                TrackItem item = items[i];
+                if (!item.Active || !item.TutorialItem) continue;
+                float previousZ = item.View.localPosition.z;
+                item.View.localPosition += Vector3.back * travel;
+                if (item.Kind == ItemKind.Gem)
+                {
+                    if (previousZ >= 0f && item.View.localPosition.z < 0f)
+                    {
+                        float fraction = travel > 0f ? Mathf.Clamp01(previousZ / travel) : 1f;
+                        if (Mathf.Abs(item.LaneX - step.XAt(fraction)) < .83f &&
+                            JumpArc.CanCollect(step.HeightAt(fraction), item.View.localPosition.y))
+                        {
+                            Hide(item);
+                            GemFeedback?.Invoke(-1, false);
+                            TutorialGemCollected?.Invoke();
+                        }
+                    }
+                }
+                else if (!item.ObstacleHit && TryObstacleContact(item, previousZ, step, out float fraction))
+                {
+                    if (Mathf.Abs(item.LaneX - step.XAt(fraction)) < .83f)
+                    {
+                        item.ObstacleHit = true;
+                        tutorialJumpHadCollision = true;
+                        Hide(item);
+                    }
+                }
+            }
+            if (tutorialGemPathActive && motion.Distance >= tutorialGemPathEndDistance)
+            {
+                tutorialGemPathActive = false;
+                ClearTutorialItems();
+                TutorialGemPathCompleted?.Invoke();
+            }
+            if (tutorialJumpChallengeActive && motion.Distance >= tutorialJumpChallengeEndDistance)
+            {
+                tutorialJumpChallengeActive = false;
+                ClearTutorialItems();
+                TutorialJumpChallengeCompleted?.Invoke(tutorialJumpStarted && !tutorialJumpHadCollision);
+            }
+            roadStream.AdvanceTutorial(motion.Distance);
+        }
+
+        public event Action TutorialGemPathCompleted;
+
+        public void BeginTutorialGemPath(float absoluteStartDistance, float spacing, int[] lanes)
+        {
+            ClearTutorialItems();
+            tutorialJumpChallengeActive = false;
+            int count = lanes != null ? lanes.Length : 0;
+            tutorialGemPathEndDistance = absoluteStartDistance;
+            tutorialGemPathActive = count > 0;
+            for (int i = 0; i < count; i++)
+            {
+                int lane = Mathf.Clamp(lanes[i], 0, 2);
+                float distance = absoluteStartDistance + i * Mathf.Max(1f, spacing);
+                Place(ItemKind.Gem, lane, distance - riderDistance, 1.1f,
+                    tutorialItem: true);
+                tutorialGemPathEndDistance = distance + 3f;
+            }
+            if (count == 0) TutorialGemPathCompleted?.Invoke();
+        }
+
+        public void BeginTutorialJumpChallenge(float absoluteStartDistance, ObstacleDefinition cone,
+            int rows, float rowSpacing)
+        {
+            ClearTutorialItems();
+            tutorialGemPathActive = false;
+            if (cone == null)
+            {
+                TutorialJumpChallengeCompleted?.Invoke(false);
+                return;
+            }
+            tutorialJumpHadCollision = false;
+            tutorialJumpStarted = false;
+            int rowCount = Mathf.Max(1, rows);
+            float spacing = Mathf.Max(2f, rowSpacing);
+            for (int row = 0; row < rowCount; row++)
+            for (int lane = 0; lane < 3; lane++)
+            {
+                float distance = absoluteStartDistance + row * spacing;
+                Place(ItemKind.Obstacle, lane, distance - riderDistance, 0f, cone,
+                    tutorialItem: true);
+            }
+            tutorialJumpChallengeEndDistance = absoluteStartDistance + (rowCount - 1) * spacing + 4f;
+            tutorialJumpChallengeActive = true;
+        }
+
+        public void ClearTutorialItems()
+        {
+            tutorialGemPathActive = false;
+            tutorialJumpChallengeActive = false;
+            foreach (TrackItem item in items)
+                if (item.Active && item.TutorialItem) Hide(item);
         }
 
         public void BeginOpeningPresentation()
@@ -1500,7 +1622,8 @@ namespace Lotba.Game
             UpdateGemGlow(item);
         }
         private TrackItem Place(ItemKind kind, int lane, float z, float height, ObstacleDefinition definition = null,
-            int airborneNote = -1, bool pink = false, int pinkDodgeEncounter = 0, bool plannedWindowContent = false)
+            int airborneNote = -1, bool pink = false, int pinkDodgeEncounter = 0,
+            bool plannedWindowContent = false, bool tutorialItem = false)
         {
             if (kind == ItemKind.Gem && cameraSession != null && cameraSession.RecoveryActive) return null;
             float placementHalfLength = definition != null ? definition.Length * .5f + definition.ContactPadding : 0f;
@@ -1526,6 +1649,7 @@ namespace Lotba.Game
             item.AirborneNote = airborneNote;
             item.PinkGemApproached = false;
             item.PinkDodgeEncounter = pinkDodgeEncounter;
+            item.TutorialItem = tutorialItem;
             item.LaneX = (lane - 1) * LaneSpacing;
             if (definition != null && definition.RideableRoof)
             {

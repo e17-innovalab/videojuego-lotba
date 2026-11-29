@@ -126,13 +126,7 @@ namespace Lotba.Game
                 var pool = new Queue<RoadModule>(entry.Value);
                 for (int i = 0; i < entry.Value; i++)
                 {
-                    RoadModule view = Instantiate(entry.Key, transform);
-                    RegisterBendRenderers(view.transform);
-                    if (bendShader != null && view.RoadSurface.TryGetComponent<MeshFilter>(out var surface) &&
-                        surface.sharedMesh != null && surface.sharedMesh.isReadable && surface.sharedMesh.name == "Cube")
-                    {
-                        bendRoadSources.Add(surface, surface.sharedMesh);
-                    }
+                    RoadModule view = CreateModuleView(entry.Key);
                     view.gameObject.SetActive(false); pool.Enqueue(view);
                 }
                 pools.Add(entry.Key, pool);
@@ -141,21 +135,46 @@ namespace Lotba.Game
         public void ResetRoad()
         {
             foreach (Slot slot in slots) Release(slot);
-            Advance(0);
+            Advance(0f, 0f);
         }
-        public void Advance(float distance)
+        public void Advance(float distance) => Advance(distance, distance);
+
+        /// <summary>
+        /// Advances route progression and physical presentation independently. A gameplay run can
+        /// start at route distance zero while the road modules keep scrolling from the tutorial ride.
+        /// </summary>
+        public void Advance(float routeDistance, float worldDistance)
         {
-            int first = Mathf.FloorToInt(distance / RoadStandard.ModuleLength) - Behind;
+            AdvanceInternal(routeDistance, worldDistance, false);
+        }
+
+        /// <summary>Scrolls the road while keeping its modules and environment in the opening zone.</summary>
+        public void AdvanceTutorial(float worldDistance)
+        {
+            AdvanceInternal(0f, worldDistance, true);
+        }
+
+        private void AdvanceInternal(float routeDistance, float worldDistance, bool pinOpeningZone)
+        {
+            int worldModule = Mathf.FloorToInt(worldDistance / RoadStandard.ModuleLength);
+            int routeModule = Mathf.FloorToInt(routeDistance / RoadStandard.ModuleLength);
+            MapDefinition openingMap = pinOpeningZone ? route.Sections[0].Map : null;
+            int first = worldModule - Behind;
             for (int i = 0; i < slots.Length; i++)
             {
                 int index = first + i;
                 Slot slot = slots[((index % slots.Length) + slots.Length) % slots.Length];
                 if (slot.Index != index)
                 {
-                    Release(slot); slot.Source = route.ModuleAt(index);
+                    int logicalModule = routeModule + index - worldModule;
+                    Release(slot); slot.Source = pinOpeningZone
+                        ? openingMap.ModuleAt(logicalModule)
+                        : route.ModuleAt(logicalModule);
                     // Pools are warmed for the maximum simultaneous use of each variant.
-                    slot.View = pools[slot.Source].Dequeue(); slot.Index = index;
-                    Material roadMaterial = route.MapAtModule(index).RoadMaterial;
+                    slot.View = GetModuleView(slot.Source); slot.Index = index;
+                    Material roadMaterial = pinOpeningZone
+                        ? openingMap.RoadMaterial
+                        : route.MapAtModule(logicalModule).RoadMaterial;
                     slot.View.SetRoadMaterial(roadMaterial);
                     Renderer surface = slot.View.RoadSurface;
                     if (roadMaterial != null && bendSources.TryGetValue(surface, out var materials))
@@ -165,40 +184,40 @@ namespace Lotba.Game
                     }
                     slot.View.gameObject.SetActive(true);
                 }
-                slot.View.transform.localPosition = new Vector3(0, 0, index * RoadStandard.ModuleLength - distance);
+                slot.View.transform.localPosition = new Vector3(0, 0, index * RoadStandard.ModuleLength - worldDistance);
             }
             foreach (var landmark in landmarks)
             {
                 Vector2 interval = landmark.RetreatInterval;
-                float progress = distance > interval.x ? Mathf.InverseLerp(interval.x, interval.y, distance) : 0f;
+                float progress = worldDistance > interval.x ? Mathf.InverseLerp(interval.x, interval.y, worldDistance) : 0f;
                 float hiddenDepth = Mathf.Max(landmark.Offset, worldCamera.farClipPlane + 24f);
-                float z = Mathf.Max(0f, landmark.Start - distance)
+                float z = Mathf.Max(0f, landmark.Start - worldDistance)
                     + Mathf.SmoothStep(landmark.Offset, hiddenDepth, progress);
-                if (distance < landmark.Start && !float.IsNegativeInfinity(landmark.RevealStart))
+                if (worldDistance < landmark.Start && !float.IsNegativeInfinity(landmark.RevealStart))
                 {
-                    float reveal = Mathf.InverseLerp(landmark.RevealStart, landmark.Start, distance);
+                    float reveal = Mathf.InverseLerp(landmark.RevealStart, landmark.Start, worldDistance);
                     z = Mathf.SmoothStep(hiddenDepth, landmark.Offset, reveal);
                 }
-                bool visible = distance >= landmark.RevealStart && distance < interval.y;
+                bool visible = worldDistance >= landmark.RevealStart && worldDistance < interval.y;
                 landmark.View.localPosition = Vector3.forward * z;
                 if (landmark.View.gameObject.activeSelf != visible) landmark.View.gameObject.SetActive(visible);
             }
             foreach (var backdrop in backdrops)
             {
                 const float blendDistance = 48f;
-                float approach = Mathf.Clamp01((distance - backdrop.Start + blendDistance) / blendDistance);
-                float travelled = Mathf.Max(0f, distance - backdrop.Start);
+                float approach = Mathf.Clamp01((worldDistance - backdrop.Start + blendDistance) / blendDistance);
+                float travelled = Mathf.Max(0f, worldDistance - backdrop.Start);
                 float parallax = Mathf.Min(20f, travelled * .04f);
                 float departure = 0f;
-                if (distance > backdrop.ExitInterval.x)
-                    departure = Mathf.InverseLerp(backdrop.ExitInterval.x, backdrop.ExitInterval.y, distance);
+                if (worldDistance > backdrop.ExitInterval.x)
+                    departure = Mathf.InverseLerp(backdrop.ExitInterval.x, backdrop.ExitInterval.y, worldDistance);
                 float entryOffset = Mathf.SmoothStep(worldCamera.farClipPlane, 0f, approach);
                 float passOffset = backdrop.PassDistance * departure;
                 backdrop.View.localPosition = Vector3.forward * (entryOffset - parallax - passOffset);
                 bool visible = approach > 0f && departure < 1f;
                 if (backdrop.View.gameObject.activeSelf != visible) backdrop.View.gameObject.SetActive(visible);
             }
-            ApplyEnvironment(distance);
+            ApplyEnvironment(pinOpeningZone ? 0f : routeDistance);
         }
 
         public bool ConfigureDepthBend(bool enabled, float start, float strength)
@@ -325,6 +344,24 @@ namespace Lotba.Game
         {
             if (slot.View == null) return;
             slot.View.gameObject.SetActive(false); pools[slot.Source].Enqueue(slot.View); slot.View = null; slot.Index = int.MinValue;
+        }
+
+        private RoadModule GetModuleView(RoadModule source)
+        {
+            if (!pools.TryGetValue(source, out Queue<RoadModule> pool))
+                throw new InvalidOperationException($"Road module '{source.name}' has no initialized pool.");
+            return pool.Count > 0 ? pool.Dequeue() : CreateModuleView(source);
+        }
+
+        private RoadModule CreateModuleView(RoadModule source)
+        {
+            RoadModule view = Instantiate(source, transform);
+            view.gameObject.SetActive(false);
+            RegisterBendRenderers(view.transform);
+            if (bendShader != null && view.RoadSurface.TryGetComponent<MeshFilter>(out var surface) &&
+                surface.sharedMesh != null && surface.sharedMesh.isReadable && surface.sharedMesh.name == "Cube")
+                bendRoadSources.Add(surface, surface.sharedMesh);
+            return view;
         }
     }
 }
