@@ -7,6 +7,10 @@ namespace Lotba.Game
     [CreateAssetMenu(menuName = "LOTBA/Game settings")]
     public sealed class GameSettings : ScriptableObject
     {
+        [SerializeField, Tooltip("Endpoint HTTPS de métricas de uso de la APK interna. Vacío desactiva la medición.")]
+        private string appUsageEndpoint;
+        public string AppUsageEndpoint => appUsageEndpoint;
+
         [Header("Transiciones y recupero")]
         [SerializeField] private SectionTransitionSettings transitions = new SectionTransitionSettings();
         public SectionTransitionSettings Transitions => transitions;

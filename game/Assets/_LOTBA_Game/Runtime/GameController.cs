@@ -69,6 +69,10 @@ namespace Lotba.Game
             hud.SetAudioLevels(audioFeedback.MusicLevel, audioFeedback.EffectsLevel);
             world.PrepareOpening();
             hud.Render(session, settings, muted, devices, IsHighQuality);
+#if UNITY_ANDROID && !UNITY_EDITOR
+            if (!string.IsNullOrWhiteSpace(settings.AppUsageEndpoint))
+                gameObject.AddComponent<AppUsageTracker>().Initialize(settings.AppUsageEndpoint);
+#endif
         }
         private void Update()
         {

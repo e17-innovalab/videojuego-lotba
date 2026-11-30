@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f2c7bfd5218df6f4ebb04055bb2d661a, type: 3}
   m_Name: GameSettings
   m_EditorClassIdentifier: Lotba.Game::Lotba.Game.GameSettings
+  appUsageEndpoint: https://frena-a-tiempo.manfred-camacho-dev.workers.dev/v1/app-usage
   transitions:
     clearApproachMetres: 96
     clearExitMetres: 96
