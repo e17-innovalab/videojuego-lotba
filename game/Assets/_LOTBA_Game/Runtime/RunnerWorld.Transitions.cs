@@ -8,11 +8,9 @@ namespace Lotba.Game
         private SectionTransitionPlan[] sectionTransitions;
         private readonly TrackReservations transitionPatternReservations = new TrackReservations();
         public TrackReservations TransitionReservations => transitionPatternReservations;
-        private readonly List<Transform> sectionMarkers = new List<Transform>();
-        private readonly List<ChoiceMarkerView> sectionInvitations = new List<ChoiceMarkerView>();
-        private Transform initialWelcomeMarker;
-        private ChoiceMarkerView initialWelcomeView;
-        private float initialWelcomeDistance;
+        private readonly List<(Transform Marker, float Distance)> sectionMarkers = new();
+        private Transform recoveryInvitation;
+        private float recoveryInvitationOffset;
         private int populatedTransitionExits;
         private LanePatternParameters transitionExitPattern;
         private SectionTransitionSettings sectionTransitionRules;
@@ -25,75 +23,85 @@ namespace Lotba.Game
 
         private void PrepareSectionTransitions()
         {
-            foreach (var marker in sectionMarkers) if (marker != null) Destroy(marker.gameObject);
-            sectionMarkers.Clear(); transitionPatternReservations.Clear(); populatedTransitionExits = 0;
-            sectionInvitations.Clear();
-            if (initialWelcomeMarker != null) Destroy(initialWelcomeMarker.gameObject);
-            initialWelcomeMarker = null;
-            initialWelcomeView = null;
+            foreach (var entry in sectionMarkers)
+                if (entry.Marker != null) Destroy(entry.Marker.gameObject);
+            sectionMarkers.Clear();
+            transitionPatternReservations.Clear();
+            populatedTransitionExits = 0;
+            if (recoveryInvitation != null) Destroy(recoveryInvitation.gameObject);
+            recoveryInvitation = null;
             ClearForkVisuals();
             lastForkDistance = -1f;
             sectionTransitionRules = settings.Transitions.Capture();
             transitionExitPattern = settings.TransitionExitPattern != null ? settings.TransitionExitPattern.Capture() : null;
-            sectionTransitions = SectionTransitionPlan.Build(roadStream.Route, sectionTransitionRules);
-            if (settings.SectionGatePrefab != null && roadStream.Route.Sections.Length > 0)
-            {
-                MapDefinition firstZone = roadStream.Route.Sections[0].Map;
-                float welcomeDistance = settings.InitialWelcomeSignDistance;
-                if (sectionTransitions.Length > 0)
-                    welcomeDistance = Mathf.Min(welcomeDistance, Mathf.Max(20f, sectionTransitions[0].Stop - 36f));
-                initialWelcomeDistance = welcomeDistance;
-                initialWelcomeMarker = Instantiate(settings.SectionGatePrefab, transform, false);
-                initialWelcomeMarker.localPosition += Vector3.forward * welcomeDistance;
-                initialWelcomeView = initialWelcomeMarker.GetComponent<ChoiceMarkerView>();
-                if (initialWelcomeView != null)
-                    initialWelcomeView.SetWelcomeZone(firstZone.DisplayName, firstZone.WelcomeSignMaterial);
-            }
-#if UNITY_EDITOR
-            if (roadStream.Route.Sections.Length == 1) return;
-#endif
+            RouteDefinition route = roadStream.Route;
+            sectionTransitions = SectionTransitionPlan.Build(route, sectionTransitionRules);
+
             foreach (var plan in sectionTransitions)
             {
                 trackReservations.Reserve(plan.Corridor);
                 transitionPatternReservations.Reserve(plan.Corridor);
-                if (settings.SectionGatePrefab != null)
+            }
+
+            Transform gatePrefab = settings.SectionGatePrefab;
+            if (gatePrefab == null) return;
+
+            float sectionStart = 0f;
+            float? transitionStart = null;
+            foreach (RouteSection section in route.Sections)
+            {
+                if (section.Transition)
                 {
-                    var marker = Instantiate(settings.SectionGatePrefab, transform, false);
-                    marker.localPosition += Vector3.forward * plan.Stop;
-                    sectionMarkers.Add(marker);
-                    ChoiceMarkerView invitation = marker.GetComponent<ChoiceMarkerView>();
-                    if (invitation != null)
-                    {
-                        MapDefinition destination = roadStream.Route.DestinationMapAfterSection(plan.Section);
-                        if (destination != null)
-                            invitation.SetWelcomeZone(destination.DisplayName, destination.WelcomeSignMaterial);
-                    }
-                    sectionInvitations.Add(invitation);
+                    transitionStart ??= sectionStart;
                 }
+                else
+                {
+                    Transform marker = Instantiate(gatePrefab, transform, false);
+                    marker.GetComponent<ChoiceMarkerView>()?.SetWelcomeZone(section.Map.DisplayName);
+                    marker.gameObject.SetActive(false);
+                    sectionMarkers.Add((marker, transitionStart ?? sectionStart));
+                    transitionStart = null;
+                }
+                sectionStart += section.ModuleCount * RoadStandard.ModuleLength;
+            }
+
+            var invitationPrefab = gatePrefab.GetComponent<ChoiceMarkerView>()?.InvitationPrefab;
+            if (invitationPrefab != null && sectionTransitions.Length > 0)
+            {
+                recoveryInvitation = Instantiate(invitationPrefab, transform, false).transform;
+                recoveryInvitationOffset = gatePrefab.localPosition.z + recoveryInvitation.localPosition.z;
+                recoveryInvitation.gameObject.SetActive(false);
             }
         }
 
         public void RenderSectionMarkers(float distance, bool visible, bool offerRecovery)
         {
-            if (initialWelcomeMarker != null)
+            foreach (var entry in sectionMarkers)
             {
-                Vector3 initialPosition = initialWelcomeMarker.localPosition;
-                initialPosition.z = initialWelcomeDistance - distance;
-                initialWelcomeMarker.localPosition = initialPosition;
-                initialWelcomeMarker.gameObject.SetActive(visible && initialPosition.z >= -12f &&
-                    initialPosition.z < roadStream.VisibilityDistance);
-                initialWelcomeView?.ShowInvitation(false);
+                Vector3 position = entry.Marker.localPosition;
+                position.z = entry.Distance - distance;
+                entry.Marker.localPosition = position;
+                entry.Marker.gameObject.SetActive(visible && position.z >= -12f && position.z < roadStream.VisibilityDistance);
             }
-            for (int i = 0; i < sectionMarkers.Count; i++)
+
+            if (recoveryInvitation == null) return;
+            bool showInvitation = false;
+            if (visible && offerRecovery)
             {
-                var marker = sectionMarkers[i];
-                var position = marker.localPosition;
-                position.z = settings.SectionGatePrefab.localPosition.z + sectionTransitions[i].Stop - distance;
-                marker.localPosition = position;
-                marker.gameObject.SetActive(visible && position.z >= -12f && position.z < roadStream.VisibilityDistance);
-                sectionInvitations[i]?.ShowInvitation(offerRecovery && Mathf.Abs(sectionTransitions[i].Stop - distance) < .1f);
+                foreach (var plan in sectionTransitions)
+                {
+                    if (Mathf.Abs(plan.Stop - distance) >= .1f) continue;
+
+                    Vector3 position = recoveryInvitation.localPosition;
+                    position.z = recoveryInvitationOffset + plan.Stop - distance;
+                    recoveryInvitation.localPosition = position;
+                    showInvitation = true;
+                    break;
+                }
             }
+            recoveryInvitation.gameObject.SetActive(showInvitation);
         }
+
 
         /// <summary>Place or update the three fork visuals (barrier + two portals).
         /// Called each frame from Advance so they scroll with the world.</summary>

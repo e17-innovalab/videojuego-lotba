@@ -26,13 +26,13 @@ namespace Lotba.Game
         private GameObject scoreCounterRoot, gemCounterRoot;
         [SerializeField] private TMPro.TMP_Text resultPoints;
         [SerializeField] private TMPro.TMP_Text[] resultRows = new TMPro.TMP_Text[6];
+        [SerializeField] private TMPro.TMP_Text recoveryNarrative;
         [SerializeField] private UnityEngine.UI.Image endingBackground;
         [SerializeField] private CanvasGroup endingMessage, endingResults;
         [SerializeField] private TMPro.TMP_Text endingReflection;
         [SerializeField] private UnityEngine.UI.Button endingContinueButton;
         [SerializeField] private CanvasGroup endingContinueGroup;
         private int endingReflectionCharacters;
-        private string endingReflectionTemplate;
         private float endingStarted;
         private float endingContinuedAt = float.PositiveInfinity;
         [SerializeField] private Color resultsBackdrop = new Color32(12, 33, 50, 255);
@@ -89,7 +89,6 @@ namespace Lotba.Game
         public event Action RecoveryChosen;
         private void Awake()
         {
-            endingReflectionTemplate = endingReflection.text;
             scoreCounterRoot = score != null && score.transform.parent != null ? score.transform.parent.gameObject : null;
             gemCounterRoot = gems != null && gems.transform.parent != null ? gems.transform.parent.gameObject : null;
             brakeHoldInput = brake.GetComponent<HeldButtonInput>();
@@ -366,13 +365,7 @@ namespace Lotba.Game
             settingsPanel.SetActive(SettingsOpen);
             telemetryPanel?.SetReport(finished ? session.Telemetry : null);
             if (finished)
-            {
-                if (openingEnding)
-                    endingReflection.text = session.Ending == RunEnding.Brake
-                        ? $"Elegiste frenar. Conservás {session.Score} puntos y {session.GemBalance} gemas.\n\n" + endingReflectionTemplate
-                        : endingReflectionTemplate;
                 RenderEnding(session.Ending, openingEnding, settings, session.BrakeMode);
-            }
             else resultPanel.SetActive(false);
             raceHud.SetActive(active); controls.SetActive(active);
             if (scoreCounterRoot != null) scoreCounterRoot.SetActive(!session.RecoveryActive);
@@ -446,31 +439,29 @@ namespace Lotba.Game
                 resultRows[0].text = $"Recorriste {ResultHighlight($"{session.Distance / 1000f:0.0#} km", settings.Brand.White)}";
                 resultRows[1].text = $"Recolectaste {ResultHighlight($"{session.Gems} gemas", settings.Brand.Pink)}";
                 resultRows[2].text = $"Chocaste {ResultHighlight(Times(session.Collisions), settings.Brand.Red)}";
-                if (session.RecoveryAttempts > 0)
-                {
-                    long netPoints = session.PointsRecovered - session.RecoveryZonePointsLost;
-                    string netColor = netPoints >= 0 ? "#8EEF29" : "#FF6B6B";
-                    string netSign = netPoints >= 0 ? "+" : "";
-                    if (session.RecoverySucceeded > 0)
-                    {
-                        resultRows[3].text = $"Recuperos: {session.RecoverySucceeded}/{session.RecoveryAttempts} logrados · " +
-                            $"Reintegraste: +{session.PointsRecovered:N0} pts · Perdiste en atajo: -{session.RecoveryZonePointsLost:N0} pts " +
-                            $"(Neto: <color={netColor}><b>{netSign}{netPoints:N0} pts</b></color>)";
-                    }
-                    else
-                    {
-                        resultRows[3].text = $"Recuperos: 0/{session.RecoveryAttempts} logrados (gema no alcanzada) · " +
-                            $"Perdiste en atajo: <color=#FF6B6B><b>-{session.RecoveryZonePointsLost:N0} pts</b></color>";
-                    }
-                }
-                else
-                {
-                    resultRows[3].text = "Recuperos: No utilizaste atajos de recupero";
-                }
+                int attempts = session.RecoveryAttempts;
+                string attemptCount = ResultHighlight(attempts.ToString(), settings.Brand.Yellow);
+                resultRows[3].text = attempts == 1 ? $"{attemptCount} intento de recupero" : $"{attemptCount} intentos de recupero";
+                recoveryNarrative.text = RunLossNarrative(session);
                 resultRows[4].text = $"Aceleraste {ResultHighlight(Times(session.VoluntaryBoosts + session.SpeedUpgrades), settings.Brand.Yellow)}";
                 if (resultRows.Length > 5 && resultRows[5] != null)
                     resultRows[5].text = $"Racha máxima {ResultHighlight($"×{session.BestPinkGemStreak}", settings.Brand.Yellow)}";
             }
+        }
+
+        private static string RunLossNarrative(RunSession session)
+        {
+            long pointsLost = session.PointsLost;
+            int gemsLost = session.GemsLost;
+            string story = pointsLost > 0 || gemsLost > 0
+                ? $"Por los choques, <color=#FF6B6B><b>perdiste {Resources(pointsLost, gemsLost)}</b></color>."
+                : "<color=#FFD21F><b>No perdiste puntos ni gemas</b></color> por choques.";
+            if (session.RecoveryAttempts == 0) return story;
+
+            string outcome = session.PointsRecovered > 0 || session.GemsRecovered > 0
+                ? $" <color=#8EEF29><b>Recuperaste {Resources(session.PointsRecovered, session.GemsRecovered)}</b></color>."
+                : " <color=#FFD21F><b>No recuperaste</b></color> puntos ni gemas.";
+            return story + outcome;
         }
 
         private static string Times(int count) => count == 1 ? "1 vez" : $"{count} veces";

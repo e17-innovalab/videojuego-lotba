@@ -386,9 +386,9 @@ namespace Lotba.Game
             for (int i = 0; i < QualityNames.Length; i++)
                 qualityLevels[i] = System.Array.IndexOf(available, QualityNames[i]);
 
-            int preferred = System.Array.IndexOf(QualityNames, PlayerPrefs.GetString(QualityPreference, "Medium"));
+            int preferred = System.Array.IndexOf(QualityNames, PlayerPrefs.GetString(QualityPreference, "High"));
             if (preferred < 0 || qualityLevels[preferred] < 0)
-                preferred = qualityLevels[1] >= 0 ? 1 : System.Array.FindIndex(qualityLevels, level => level >= 0);
+                preferred = System.Array.FindLastIndex(qualityLevels, level => level >= 0);
             ApplyQuality(preferred);
         }
 

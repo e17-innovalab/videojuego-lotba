@@ -41,7 +41,6 @@ MonoBehaviour:
   decisionCountdownSeconds: 3
   recoveryAnnouncementPrefab: {fileID: 300004, guid: 2f4b953d1c2d4ac8bfefb9832f1a2ab0, type: 3}
   sectionGatePrefab: {fileID: 8128184567064933309, guid: 6fc7feb8916a0124a8e9bc7c2bf599b2, type: 3}
-  initialWelcomeSignDistance: 110
   transitionExitPattern: {fileID: 11400000, guid: d139aa9e931286442a93f7305cc6d821, type: 2}
   initialSpeed: 28.5
   cruiseSpeed: 41.5
@@ -50,7 +49,7 @@ MonoBehaviour:
   riderImpactShader: {fileID: 4800000, guid: d0754c08401847a0b4258c29d03d1d75, type: 3}
   braking:
     progressiveEnabled: 1
-    deceleration: 60
+    deceleration: 90
     releaseAcceleration: 12
   brakeEffectsPrefab: {fileID: 1516136291399072021, guid: abbfa796a49aaca40b066fdd92ea2a4a, type: 3}
   manualTurbo:

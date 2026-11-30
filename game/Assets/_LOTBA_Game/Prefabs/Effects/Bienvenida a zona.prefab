@@ -217,7 +217,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 4.7}
-  m_SizeDelta: {x: 9, y: 0.75}
+  m_SizeDelta: {x: 11.8, y: 1.6}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!23 &6943252646175710735
 MeshRenderer:
@@ -414,7 +414,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Lotba.Game::Lotba.Game.ChoiceMarkerView
   invitation: {fileID: 713471675247054304}
   welcomeLabel: {fileID: 3861731012238972683}
-  welcomeBoard: {fileID: 6367589613421173703}
 --- !u!1 &6614186400453031844
 GameObject:
   m_ObjectHideFlags: 0
@@ -481,7 +480,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f0e9e1985bd27e4b8f90f91dcfbbac7, type: 2}
+  - {fileID: 2100000, guid: bdb8c39df2c344ea8c0100000000000a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -571,7 +570,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f0e9e1985bd27e4b8f90f91dcfbbac7, type: 2}
+  - {fileID: 2100000, guid: bdb8c39df2c344ea8c0100000000000a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -623,7 +622,7 @@ Transform:
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
   m_LocalPosition: {x: 0, y: 4.7, z: 0}
-  m_LocalScale: {x: 9.7, y: 0.8, z: 0.25}
+  m_LocalScale: {x: 12.4, y: 1.9, z: 0.25}
   m_ConstrainProportionsScale: 0
   m_Children: []
   m_Father: {fileID: 8128184567064933309}
@@ -661,7 +660,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 4f0e9e1985bd27e4b8f90f91dcfbbac7, type: 2}
+  - {fileID: 2100000, guid: bdb8c39df2c344ea8c0100000000000a, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
