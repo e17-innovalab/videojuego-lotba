@@ -15,106 +15,100 @@ MonoBehaviour:
   charactersPerSecond: 32
   lines:
   - speaker: CAPI
-    text: "¡Ey! ¿Vas para los humedales? Soy Capi, copiloto oficial. El puesto incluye casco, buena onda y comentarios sobre el camino."
+    text: "¡Ey! Soy Capi. ¿Vas a los humedales?"
     portrait: {fileID: -946335284, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - speaker: CAPI
-    text: "¿Me llevás? Prometo no pedirte que pares en todos los charcos. ¡Trato hecho! Casco puesto... creo que me quedó un poco torcido."
+    text: "¿Me llevás? Ya tengo el casco."
     portrait: {fileID: 1157698194, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   completionLines:
   - speaker: CAPI
-    text: "¡Listo! Ya sabés moverte, juntar gemas, saltar y acelerar. Y acordate: siempre podés frenar para terminar el viaje. Yo me encargo de navegar. Bueno... de mirar el mapa al revés, por lo menos."
+    text: "¡Listo! Podés <color=#FFD400>frenar</color> cuando quieras para terminar el viaje."
     portrait: {fileID: -2134166012, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   tutorialDialogs:
   - key: 0
-    prompt: DESLIZÁ A IZQUIERDA O DERECHA
     lines:
     - speaker: CAPI
-      text: Deslizá a un lado para moverte. Yo voy atrás, así que si te cruzás de carril, avisame con tiempo.
+      text: "<color=#FFD400>Deslizá a izquierda o derecha</color> para cambiar de carril."
       portrait: {fileID: -1021341914, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 1
-    prompt: SEGUÍ EL CAMINO DE GEMAS
     lines:
     - speaker: CAPI
-      text: ¡Mirá esos brillitos! Son gemas: suman puntos y ayudan a cargar la aceleración. Te armé un caminito; seguí las que quieras. Yo tengo las patas ocupadas agarrándome.
+      text: "Las <color=#FFD400>gemas</color> suman puntos y cargan el turbo."
       portrait: {fileID: -136356548, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 2
     lines:
     - speaker: CAPI
-      text: ¡No quedó ni una! ¿Tenés aspiradora en las ruedas?
+      text: "¡Juntaste <color=#FFD400>todas las gemas</color>!"
       portrait: {fileID: 1649535181, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 3
     lines:
     - speaker: CAPI
-      text: ¡Buena cosecha! Se escaparon algunas, pero tampoco vinimos a hacer inventario.
+      text: "¡Buena cosecha! Juntaste <color=#FFD400>algunas gemas</color>."
       portrait: {fileID: -2134166012, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 4
     lines:
     - speaker: CAPI
-      text: Bueno, conocimos el carril panorámico. Sigamos, que más adelante aparecen otras.
+      text: "Se escaparon todas. Más adelante <color=#FFD400>hay más gemas</color>."
       portrait: {fileID: -1671877753, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 5
-    prompt: DESLIZÁ HACIA ARRIBA
     lines:
     - speaker: CAPI
-      text: ¡Conos! Cuando se acerque la fila, deslizá hacia arriba para saltarla. No están esperando un saludo.
+      text: "Cuando se acerquen los conos, <color=#FFD400>deslizá hacia arriba</color> para saltar."
       portrait: {fileID: -1338960963, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 6
     lines:
     - speaker: CAPI
-      text: ¡Limpio! Casi volás. Yo ya estaba por pedirte que trajeras una pluma.
+      text: "¡Bien! <color=#FFD400>Saltaste la fila</color> de conos."
       portrait: {fileID: 1446187350, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 7
     lines:
     - speaker: CAPI
-      text: ¡Pum! El cono ganó esta ronda. No pasa nada; seguimos y ya sabés cómo saltar.
+      text: "¡Pum! Tocaste un cono. <color=#FFD400>Conservás tus gemas</color> y seguimos."
       portrait: {fileID: -295282998, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 8
     lines:
     - speaker: CAPI
-      text: Las gemas rosas suman a la racha. Si juntás varias seguidas, puede subir el multiplicador de puntos. Si se escapa una o chocás, la racha se corta.
+      text: "Varias <color=#FFD400>gemas rosas</color> seguidas multiplican tus puntos. Si se escapa una o chocás, se corta la racha."
       portrait: {fileID: 619615551, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 9
     lines:
     - speaker: CAPI
-      text: La dorada aparece cuando perdiste gemas. Te ofrece intentar recuperarlas por un atajo: puede salir bien, pero tiene más riesgo. No es un premio gratis.
+      text: "La <color=#FFD400>gema dorada</color> ofrece recuperar gemas perdidas por un atajo con <color=#FFD400>más riesgo</color>."
       portrait: {fileID: 1850481984, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 10
     lines:
     - speaker: CAPI
-      text: Este es el turbo. Lo dejé a medio cargar para que no arranquemos de cero. Juntá algunas gemas más y vas a completar la barra.
+      text: "El <color=#FFD400>turbo</color> está a media carga. Juntá más gemas para completarla."
       portrait: {fileID: 943883802, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 11
-    prompt: TOCÁ EL BOTÓN AMARILLO
     lines:
     - speaker: CAPI
-      text: ¡Carga completa! Tocá el botón amarillo para acelerar.
+      text: "¡Turbo listo! <color=#FFD400>Tocá el botón amarillo</color> para acelerar."
       portrait: {fileID: -136356548, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 12
     lines:
     - speaker: CAPI
-      text: ¡Qué lindo viento! Cuanto más rápido vas, menos tiempo te queda para reaccionar y esquivar. ¡Yo me sujeto el casco!
+      text: "A más velocidad, <color=#FFD400>menos tiempo para esquivar</color>. ¡Aguantá, casco!"
       portrait: {fileID: -1054368688, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 13
     lines:
     - speaker: CAPI
-      text: Si querés terminar el viaje, siempre podés frenar. No hace falta ganarle a la calle ni llegar primero.
+      text: "<color=#FFD400>Frená</color> cuando quieras para terminar el viaje."
       portrait: {fileID: -1021341914, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 14
-    prompt: JUNTÁ GEMAS PARA CARGAR EL TURBO
     lines:
     - speaker: CAPI
-      text: Juntá algunas gemas más para completar la carga. Yo las cuento, pero con las patas; puede llevar un rato.
+      text: "<color=#FFD400>Juntá gemas</color> para completar la carga del turbo."
       portrait: {fileID: -2035177760, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 15
     lines:
     - speaker: CAPI
-      text: Podés empezar la carrera cuando quieras. Y acordate: siempre podés frenar para terminar el viaje.
+      text: "Podés empezar la carrera. Recordá que podés <color=#FFD400>frenar</color> cuando quieras."
       portrait: {fileID: -946335284, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   - key: 16
-    prompt: SEGUÍ EL CAMINO DE GEMAS
     lines:
     - speaker: CAPI
-      text: ¡A juntar! Seguí el camino de gemas y cambiá de carril cuando quieras.
+      text: "<color=#FFD400>Seguí el camino de gemas</color> y cambiá de carril para juntarlas."
       portrait: {fileID: 1615483524, guid: e345dec890716c44ab3e4786630b5e79, type: 3}
   tutorialGemSpacing: 8
   tutorialGemLanePath:
@@ -128,5 +122,3 @@ MonoBehaviour:
   - 1
   - 0
   tutorialCone: {fileID: 11400000, guid: 8c6f276f6dcd72f4e9b9dd8eb64bfd45, type: 2}
-  tutorialConeRows: 3
-  tutorialConeRowSpacing: 8

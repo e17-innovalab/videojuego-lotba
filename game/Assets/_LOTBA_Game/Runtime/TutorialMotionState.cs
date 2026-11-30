@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Lotba.Game
 {
-    /// <summary>Clock and controls for the obstacle-free tutorial ride, independent from recorded runs.</summary>
+    /// <summary>Clock and controls for the tutorial ride, independent from recorded runs.</summary>
     public sealed class TutorialMotionState
     {
         public float Distance { get; private set; }

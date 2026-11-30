@@ -9,6 +9,7 @@ namespace Lotba.Game
         public string speaker;
         [TextArea(2, 5)] public string text;
         public Sprite portrait;
+        public bool HasText => !string.IsNullOrWhiteSpace(text);
     }
 
     public enum TutorialDialogueKey
@@ -36,7 +37,6 @@ namespace Lotba.Game
     public sealed class TutorialDialogueEntry
     {
         public TutorialDialogueKey key;
-        [TextArea(1, 3)] public string prompt;
         [SerializeField] private OpeningDialogueLine[] lines;
         public OpeningDialogueLine[] Lines => lines ?? Array.Empty<OpeningDialogueLine>();
     }
@@ -52,8 +52,6 @@ namespace Lotba.Game
         [SerializeField, Min(1f)] private float tutorialGemSpacing = 8f;
         [SerializeField] private int[] tutorialGemLanePath = { 0, 0, 1, 1, 2, 2, 1, 1, 0 };
         [SerializeField] private ObstacleDefinition tutorialCone;
-        [SerializeField, Min(1)] private int tutorialConeRows = 3;
-        [SerializeField, Min(2f)] private float tutorialConeRowSpacing = 8f;
         public float CharactersPerSecond => Mathf.Max(1f, charactersPerSecond);
         public OpeningDialogueLine[] Lines => lines ?? Array.Empty<OpeningDialogueLine>();
         public OpeningDialogueLine[] CompletionLines => completionLines ?? Array.Empty<OpeningDialogueLine>();
@@ -67,7 +65,5 @@ namespace Lotba.Game
         public float TutorialGemSpacing => Mathf.Max(1f, tutorialGemSpacing);
         public int[] TutorialGemLanePath => tutorialGemLanePath ?? Array.Empty<int>();
         public ObstacleDefinition TutorialCone => tutorialCone;
-        public int TutorialConeRows => Mathf.Max(1, tutorialConeRows);
-        public float TutorialConeRowSpacing => Mathf.Max(2f, tutorialConeRowSpacing);
     }
 }

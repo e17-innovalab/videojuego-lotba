@@ -209,6 +209,7 @@ namespace Lotba.Game
         private const float CourseRoofGap = 14f;
         private const float CourseFallGravity = 34f;
         private const float ObstacleLateralPadding = .27f;
+        private const float ObstacleTumbleDuration = .4f;
         // Absorbs small vertical drift while the rider clears a rideable roof edge.
         // The collision log showed a descent 0.12 m below a 3.25 m roof during a side exit.
         private const float RoofLandingEdgeTolerance = .14f;
@@ -856,15 +857,7 @@ namespace Lotba.Game
                 if (!item.Active) continue;
                 float previousZ = item.View.localPosition.z;
                 item.View.localPosition += Vector3.back * travel;
-                if (item.ImpactTime.HasValue && item.Definition.TumblesOnImpact)
-                {
-                    float progress = Mathf.Clamp01((session.Elapsed - item.ImpactTime.Value) / .4f);
-                    float direction = item.LaneX < 0 ? -1f : 1f;
-                    Vector3 position = item.View.localPosition;
-                    position.x = item.LaneX + direction * 1.8f * progress;
-                    position.y = 2.4f * progress * (1f - progress);
-                    item.View.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, 0f, -direction * 150f * progress));
-                }
+                UpdateObstacleTumble(item, session.Elapsed);
                 if (item.Kind == ItemKind.Gem)
                 {
                     if (pickupEffectsEnabled) item.View.localRotation = gemRotation;
@@ -1040,6 +1033,7 @@ namespace Lotba.Game
                 if (!item.Active || !item.TutorialItem) continue;
                 float previousZ = item.View.localPosition.z;
                 item.View.localPosition += Vector3.back * travel;
+                UpdateObstacleTumble(item, motion.Elapsed);
                 if (item.Kind == ItemKind.Gem)
                 {
                     if (previousZ >= 0f && item.View.localPosition.z < 0f)
@@ -1054,14 +1048,18 @@ namespace Lotba.Game
                         }
                     }
                 }
-                else if (!item.ObstacleHit && TryObstacleContact(item, previousZ, step, out float fraction))
+                else if (!item.ObstacleHit && TryObstacleContact(item, previousZ, step, out _))
                 {
-                    if (Mathf.Abs(item.LaneX - step.XAt(fraction)) < .83f)
-                    {
-                        item.ObstacleHit = true;
-                        tutorialJumpHadCollision = true;
-                        Hide(item);
-                    }
+                    item.ObstacleHit = true;
+                    item.ImpactTime = motion.Elapsed;
+                    tutorialJumpChallengeEndDistance = Mathf.Max(tutorialJumpChallengeEndDistance,
+                        motion.Distance + motion.Speed * ObstacleTumbleDuration);
+
+                    if (tutorialJumpHadCollision) continue;
+                    tutorialJumpHadCollision = true;
+                    impactPresentation.StartImpactReaction(impactVisualRoot, reducedMotion,
+                        motion.Lane == 0 ? 1f : -1f, .85f, Time.unscaledTime);
+                    ImpactFeedback?.Invoke(motion.BoostActive, 0, false);
                 }
             }
             if (tutorialGemPathActive && motion.Distance >= tutorialGemPathEndDistance)
@@ -1099,8 +1097,7 @@ namespace Lotba.Game
             if (count == 0) TutorialGemPathCompleted?.Invoke();
         }
 
-        public void BeginTutorialJumpChallenge(float absoluteStartDistance, ObstacleDefinition cone,
-            int rows, float rowSpacing)
+        public void BeginTutorialJumpChallenge(float absoluteStartDistance, ObstacleDefinition cone)
         {
             ClearTutorialItems();
             tutorialGemPathActive = false;
@@ -1111,16 +1108,10 @@ namespace Lotba.Game
             }
             tutorialJumpHadCollision = false;
             tutorialJumpStarted = false;
-            int rowCount = Mathf.Max(1, rows);
-            float spacing = Mathf.Max(2f, rowSpacing);
-            for (int row = 0; row < rowCount; row++)
             for (int lane = 0; lane < 3; lane++)
-            {
-                float distance = absoluteStartDistance + row * spacing;
-                Place(ItemKind.Obstacle, lane, distance - riderDistance, 0f, cone,
+                Place(ItemKind.Obstacle, lane, absoluteStartDistance - riderDistance, 0f, cone,
                     tutorialItem: true);
-            }
-            tutorialJumpChallengeEndDistance = absoluteStartDistance + (rowCount - 1) * spacing + 4f;
+            tutorialJumpChallengeEndDistance = absoluteStartDistance + cone.Length * .5f + cone.ContactPadding + 4f;
             tutorialJumpChallengeActive = true;
         }
 
@@ -1703,6 +1694,18 @@ namespace Lotba.Game
             bool HeightsOverlap(float first, float second) =>
                 Mathf.Min(first, second) <= gemHeight + verticalMargin &&
                 Mathf.Max(first, second) >= gemHeight - verticalMargin;
+        }
+
+        private static void UpdateObstacleTumble(TrackItem item, float elapsed)
+        {
+            if (!item.ImpactTime.HasValue || (!item.TutorialItem && !item.Definition.TumblesOnImpact)) return;
+
+            float progress = Mathf.Clamp01((elapsed - item.ImpactTime.Value) / ObstacleTumbleDuration);
+            float direction = item.LaneX < 0 ? -1f : 1f;
+            Vector3 position = item.View.localPosition;
+            position.x = item.LaneX + direction * 1.8f * progress;
+            position.y = 2.4f * progress * (1f - progress);
+            item.View.SetLocalPositionAndRotation(position, Quaternion.Euler(0f, 0f, -direction * 150f * progress));
         }
 
         private static bool TryObstacleContact(TrackItem item, float previousZ, TrackContact step, out float fraction)

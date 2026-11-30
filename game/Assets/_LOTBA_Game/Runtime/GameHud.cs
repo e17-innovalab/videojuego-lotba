@@ -86,7 +86,7 @@ namespace Lotba.Game
         public bool SettingsOpen { get; private set; }
         public bool OpeningStageVisible { get; private set; }
         public void SetOpeningStageVisible(bool visible) => OpeningStageVisible = visible;
-        public void RenderTutorialHud(TutorialHudStage stage, int collectedGems, long points,
+        public void SetTutorialHud(TutorialHudStage stage, int collectedGems, long points,
             float boostFill, bool turboReady)
         {
             tutorialHudStage = stage;
@@ -94,7 +94,13 @@ namespace Lotba.Game
             tutorialPoints = Math.Max(0, points);
             tutorialBoostFill = Mathf.Clamp01(boostFill);
             tutorialTurboReady = turboReady;
-            ApplyTutorialHudMask();
+            if (stage == TutorialHudStage.Hidden && tutorialHudMaskApplied)
+            {
+                ApplyTutorialHudMask();
+                previousGemBalance = -1;
+                previousScore = -1;
+                scorePulseUntil = 0f;
+            }
         }
         [SerializeField] private RunTelemetryPanel telemetryPanel;
         [SerializeField] private JourneyAdminPanel journeyAdminPanel;

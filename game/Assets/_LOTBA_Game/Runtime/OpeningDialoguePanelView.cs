@@ -9,7 +9,6 @@ namespace Lotba.Game
     {
         [SerializeField] private TMP_Text speaker;
         [SerializeField] private TMP_Text message;
-        [SerializeField] private TMP_Text continueHint;
         [SerializeField] private UnityEngine.UI.Button continueButton;
         [SerializeField] private UnityEngine.UI.Image portrait;
         [SerializeField] private UnityEngine.UI.Image portraitForeground;
@@ -30,42 +29,37 @@ namespace Lotba.Game
             characterProgress += Time.unscaledDeltaTime * charactersPerSecond;
             message.maxVisibleCharacters = Mathf.FloorToInt(characterProgress);
             if (message.maxVisibleCharacters >= message.textInfo.characterCount)
-                typing = false;
+                CompleteCurrentText();
         }
 
         public void Present(OpeningDialogueLine[] dialogueLines, float typeSpeed, Action onCompleted)
         {
             lines = dialogueLines ?? Array.Empty<OpeningDialogueLine>();
             completed = onCompleted;
-            lineIndex = 0;
+            lineIndex = -1;
             charactersPerSecond = Mathf.Max(1f, typeSpeed);
             instructionOnly = false;
-            if (continueHint != null) continueHint.text = string.Empty;
-            if (continueIndicator != null) continueIndicator.SetActive(true);
             if (continueButton != null)
             {
                 continueButton.interactable = true;
                 continueButton.onClick.RemoveListener(AdvanceFromContinueButton);
                 continueButton.onClick.AddListener(AdvanceFromContinueButton);
             }
-            if (lines.Length == 0)
-            {
-                FinishDialogue();
-                return;
-            }
-            gameObject.SetActive(true);
-            ShowLine(lineIndex);
+            AdvanceLine();
         }
 
-        public void PresentInstruction(OpeningDialogueLine line, string hint, float typeSpeed)
+        public void PresentInstruction(OpeningDialogueLine line, float typeSpeed)
         {
             completed = null;
+            if (!line.HasText)
+            {
+                Hide();
+                return;
+            }
             lines = new[] { line };
             lineIndex = 0;
             charactersPerSecond = Mathf.Max(1f, typeSpeed);
             instructionOnly = true;
-            if (continueHint != null) continueHint.text = hint;
-            if (continueIndicator != null) continueIndicator.SetActive(false);
             if (continueButton != null)
             {
                 continueButton.onClick.RemoveListener(AdvanceFromContinueButton);
@@ -97,12 +91,14 @@ namespace Lotba.Game
 
         private void AdvanceLine()
         {
-            lineIndex++;
+            do { lineIndex++; }
+            while (lineIndex < lines.Length && !lines[lineIndex].HasText);
             if (lineIndex >= lines.Length)
             {
                 FinishDialogue();
                 return;
             }
+            gameObject.SetActive(true);
             ShowLine(lineIndex);
         }
 
@@ -117,18 +113,29 @@ namespace Lotba.Game
             {
                 message.text = line.text ?? string.Empty;
                 message.maxVisibleCharacters = int.MaxValue;
-                message.ForceMeshUpdate();
-                message.maxVisibleCharacters = 0;
-                characterProgress = 0f;
-                typing = message.textInfo.characterCount > 0;
+                message.ForceMeshUpdate(forceTextReparsing: true);
+                typing = message.textInfo.characterCount > 1;
+                if (typing)
+                {
+                    characterProgress = 1f;
+                    message.maxVisibleCharacters = 1;
+                }
             }
             else typing = false;
+            UpdateContinueIndicator();
         }
 
         private void CompleteCurrentText()
         {
             if (message != null) message.maxVisibleCharacters = int.MaxValue;
             typing = false;
+            UpdateContinueIndicator();
+        }
+
+        private void UpdateContinueIndicator()
+        {
+            if (continueIndicator != null)
+                continueIndicator.SetActive(!typing && !instructionOnly);
         }
 
         private void FinishDialogue()
