@@ -7,12 +7,15 @@ namespace Lotba.Game
     public readonly struct BrakingParameters
     {
         public readonly BrakingMode Mode;
-        public readonly float Deceleration, ReleaseAcceleration;
-        public BrakingParameters(BrakingMode mode, float deceleration, float releaseAcceleration)
+        public readonly float HoldDurationSeconds, ReleaseAcceleration;
+        // Legacy configuration carried for the existing v20 report.
+        public readonly float Deceleration;
+        public BrakingParameters(BrakingMode mode, float holdDurationSeconds, float releaseAcceleration, float deceleration)
         {
             Mode = mode;
-            Deceleration = Math.Max(.1f, deceleration);
+            HoldDurationSeconds = Math.Max(.1f, holdDurationSeconds);
             ReleaseAcceleration = Math.Max(.1f, releaseAcceleration);
+            Deceleration = Math.Max(.1f, deceleration);
         }
     }
 
@@ -21,11 +24,13 @@ namespace Lotba.Game
     {
         private readonly BrakingParameters parameters;
         private float initialSpeed;
+        private float heldElapsed;
         public bool IsHeld { get; private set; }
         public bool IsRestricting { get; private set; }
-        public bool Complete => IsHeld && SpeedLimit <= .001f;
+        public bool Complete => Progress >= 1f;
         public float SpeedLimit { get; private set; }
-        public float Progress => IsHeld ? Math.Max(0f, Math.Min(1f, 1f - SpeedLimit / Math.Max(.001f, initialSpeed))) : 0f;
+        public float Progress => !IsHeld ? 0f :
+            parameters.Mode == BrakingMode.Immediate ? 1f : heldElapsed / parameters.HoldDurationSeconds;
 
         public BrakingState(BrakingParameters parameters) => this.parameters = parameters;
 
@@ -35,11 +40,15 @@ namespace Lotba.Game
             if (held && !IsHeld)
             {
                 initialSpeed = SpeedLimit = Math.Max(0f, currentSpeed);
+                heldElapsed = 0f;
                 IsRestricting = true;
             }
             IsHeld = held;
             if (held)
-                SpeedLimit = parameters.Mode == BrakingMode.Immediate ? 0f : Math.Max(0f, SpeedLimit - parameters.Deceleration * dt);
+            {
+                heldElapsed = Math.Min(parameters.HoldDurationSeconds, heldElapsed + dt);
+                SpeedLimit = initialSpeed * (1f - Progress);
+            }
             else if (IsRestricting)
             {
                 SpeedLimit = Math.Min(Math.Max(0f, freeSpeed), SpeedLimit + parameters.ReleaseAcceleration * dt);

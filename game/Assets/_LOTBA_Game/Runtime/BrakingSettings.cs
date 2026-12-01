@@ -8,10 +8,11 @@ namespace Lotba.Game
     {
         [SerializeField, InspectorName("Frenado progresivo experimental"), Tooltip("Feature flag. Desactivado conserva el freno inmediato. Se fija por partida.")]
         private bool progressiveEnabled;
-        [SerializeField, Min(.1f), InspectorName("Desaceleración (m/s²)")] private float deceleration = 24f;
+        [SerializeField, HideInInspector] private float deceleration = 24f;
+        [SerializeField, Min(.1f), InspectorName("Duración del frenado progresivo (s)")] private float holdDurationSeconds = .4f;
         [SerializeField, Min(.1f), InspectorName("Aceleración al soltar (m/s²)")] private float releaseAcceleration = 12f;
 
         public BrakingParameters Capture() => new BrakingParameters(
-            progressiveEnabled ? BrakingMode.HoldToStop : BrakingMode.Immediate, deceleration, releaseAcceleration);
+            progressiveEnabled ? BrakingMode.HoldToStop : BrakingMode.Immediate, holdDurationSeconds, releaseAcceleration, deceleration);
     }
 }
