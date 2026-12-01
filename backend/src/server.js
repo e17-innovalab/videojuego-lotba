@@ -1,37 +1,42 @@
 const { createApp } = require('./app');
 const { createLocalSessionStore } = require('./storage/localSessionStore');
 const { createSupabaseSessionStore } = require('./storage/supabaseSessionStore');
+const { resolveRuntimeConfig } = require('./config/runtimeConfig');
 
-function resolveSessionStore() {
-  const supabaseUrl = process.env.SUPABASE_URL ? process.env.SUPABASE_URL.trim() : '';
-  const supabaseSecretKey = process.env.SUPABASE_SECRET_KEY
-    ? process.env.SUPABASE_SECRET_KEY.trim()
-    : '';
-
-  const hasUrl = supabaseUrl.length > 0;
-  const hasKey = supabaseSecretKey.length > 0;
-
-  if (hasUrl !== hasKey) {
-    console.error('[backend] Incomplete Supabase configuration: both SUPABASE_URL and SUPABASE_SECRET_KEY must be set together.');
-    process.exit(1);
-  }
-
-  if (hasUrl && hasKey) {
-    console.log('[backend] Storage mode: supabase');
-    return createSupabaseSessionStore({
-      url: supabaseUrl,
-      secretKey: supabaseSecretKey
-    });
-  }
-
-  console.log('[backend] Storage mode: local');
-  return createLocalSessionStore();
+let config;
+try {
+  config = resolveRuntimeConfig(process.env);
+} catch (err) {
+  console.error(`[backend] Startup configuration error: ${err.message}`);
+  process.exit(1);
 }
 
-const port = Number(process.env.PORT) || 3000;
-const sessionStore = resolveSessionStore();
-const app = createApp({ sessionStore });
+const sessionStore =
+  config.storageMode === 'supabase'
+    ? createSupabaseSessionStore({
+        url: config.supabaseUrl,
+        secretKey: config.supabaseSecretKey
+      })
+    : createLocalSessionStore();
 
-app.listen(port, () => {
-  console.log(`[backend] Listening on http://localhost:${port}`);
+console.log(`[backend] Storage mode: ${config.storageMode}`);
+if (config.allowUnauthenticated) {
+  console.warn(
+    '[backend] WARNING: Running in explicit unauthenticated local mode (ALLOW_UNAUTHENTICATED_LOCAL=true).'
+  );
+} else {
+  console.log('[backend] Auth mode: bearer token enabled');
+}
+
+const app = createApp({
+  sessionStore,
+  apiToken: config.apiToken,
+  allowUnauthenticated: config.allowUnauthenticated,
+  rateLimitWindowMs: config.rateLimitWindowMs,
+  rateLimitMax: config.rateLimitMax,
+  trustProxyHops: config.trustProxyHops
+});
+
+app.listen(config.port, config.host, () => {
+  console.log(`[backend] Listening on http://${config.host}:${config.port}`);
 });

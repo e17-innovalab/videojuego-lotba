@@ -13,13 +13,20 @@ namespace Lotba.Game
     {
         // Set the final HTTPS base URL here before publishing. Empty disables automatic delivery.
         public const string DefaultBaseUrl = "";
+        // Shared Bearer token is a temporary QA/DEV protection only (extractable from client builds/prefs).
+        // Never hardcode secrets in Git, and never write tokens into SessionReport JSON, delivery receipts, or logs.
+        public const string DefaultApiToken = "";
         private const string EndpointPreference = "Lotba.Telemetry.BaseUrl";
+        private const string TokenPreference = "Lotba.Telemetry.ApiToken";
         public const string SessionsRoute = "/api/v1/sessions";
         public const int MaximumPayloadBytes = 2 * 1024 * 1024;
         public const float RetryCooldownSeconds = 45f;
+        public const float MaxRetryCooldownSeconds = 300f;
         public const float OnlineRetryIntervalSeconds = 15f;
         public SessionDeliveryStore Store { get; private set; }
         public string BaseUrl { get; private set; }
+        public string ApiToken { get; private set; } = DefaultApiToken;
+        public bool HasApiToken => !string.IsNullOrEmpty(ApiToken);
         public string ActiveReport { get; private set; }
         public string LastMessage { get; private set; } = "Sin envío en curso.";
         public string ConnectionTestUrl { get; private set; }
@@ -33,6 +40,7 @@ namespace Lotba.Game
         private readonly Queue<DeliveryRequest> requests = new Queue<DeliveryRequest>();
         private readonly HashSet<string> queued = new HashSet<string>();
         private readonly Dictionary<string, float> destinationRetryAfter = new Dictionary<string, float>();
+        private readonly HashSet<string> authPausedDestinations = new HashSet<string>();
 
         private sealed class DeliveryRequest
         {
@@ -46,9 +54,12 @@ namespace Lotba.Game
         {
             Store = new SessionDeliveryStore(SessionReportWriter.DefaultDirectory);
             BaseUrl = DefaultBaseUrl;
+            ApiToken = DefaultApiToken;
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || LOTBA_DEVELOPMENT_TOOLS
             string configured = PlayerPrefs.GetString(EndpointPreference, DefaultBaseUrl);
             if (TryNormalize(configured, out string normalized, out _)) BaseUrl = normalized;
+            string configuredToken = PlayerPrefs.GetString(TokenPreference, DefaultApiToken);
+            if (TryNormalizeToken(configuredToken, out string normalizedToken, out _)) ApiToken = normalizedToken;
 #endif
         }
 
@@ -127,7 +138,7 @@ namespace Lotba.Game
                         {
                             if (delivery.status == "pending" &&
                                 !string.IsNullOrEmpty(delivery.destination) &&
-                                !IsDestinationInCooldown(delivery.destination))
+                                !IsDestinationBlocked(delivery.destination))
                             {
                                 var request = new DeliveryRequest { path = path, destination = delivery.destination };
                                 if (!queued.Contains(request.Key))
@@ -175,15 +186,81 @@ namespace Lotba.Game
             return true;
         }
 
-        public bool Configure(string value)
+        public static bool TryNormalizeToken(string value, out string normalized, out string error)
         {
-            if (!TryNormalize(value, out string normalized, out string error))
-            { Notify(error); return false; }
-            BaseUrl = normalized;
-            PlayerPrefs.SetString(EndpointPreference, BaseUrl);
-            PlayerPrefs.Save();
-            Notify("Destino guardado. No redirige partidas anteriores.");
+            normalized = (value ?? "").Trim();
+            error = null;
+            if (normalized.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase))
+                normalized = normalized.Substring(7).Trim();
+            if (normalized.Length == 0) return true;
+            for (int i = 0; i < normalized.Length; i++)
+            {
+                char ch = normalized[i];
+                if (char.IsControl(ch) || char.IsWhiteSpace(ch))
+                {
+                    error = "El token QA no debe contener espacios ni saltos de línea.";
+                    return false;
+                }
+            }
             return true;
+        }
+
+        public bool Configure(string value) => Configure(value, ApiToken);
+
+        public bool ConfigureToken(string tokenValue) => Configure(BaseUrl, tokenValue);
+
+        public bool Configure(string urlValue, string tokenValue)
+        {
+            if (!TryNormalize(urlValue, out string normalizedUrl, out string urlError))
+            { Notify(urlError); return false; }
+            if (!TryNormalizeToken(tokenValue, out string normalizedToken, out string tokenError))
+            { Notify(tokenError); return false; }
+            bool tokenChanged = ApiToken != normalizedToken;
+            BaseUrl = normalizedUrl;
+            ApiToken = normalizedToken;
+            PlayerPrefs.SetString(EndpointPreference, BaseUrl);
+            if (string.IsNullOrEmpty(ApiToken)) PlayerPrefs.DeleteKey(TokenPreference);
+            else PlayerPrefs.SetString(TokenPreference, ApiToken);
+            PlayerPrefs.Save();
+            if (!string.IsNullOrEmpty(BaseUrl))
+            {
+                authPausedDestinations.Remove(BaseUrl);
+                destinationRetryAfter.Remove(BaseUrl);
+                RecoverAuthFailuresForDestination(BaseUrl);
+            }
+            if (tokenChanged) authPausedDestinations.Clear();
+            Notify("Destino guardado. No redirige partidas anteriores.");
+            if (!string.IsNullOrEmpty(BaseUrl) && HasApiToken)
+                RetryPendingIfReady();
+            return true;
+        }
+
+        private void RecoverAuthFailuresForDestination(string destination)
+        {
+            if (Store == null || string.IsNullOrEmpty(destination)) return;
+            try
+            {
+                foreach (string path in Store.Reports())
+                {
+                    if (ActiveReport == path) continue;
+                    var record = Store.Read(path);
+                    bool updated = false;
+                    foreach (var delivery in record.deliveries)
+                    {
+                        if (delivery.destination == destination &&
+                            delivery.status == "rejected" &&
+                            !string.IsNullOrEmpty(delivery.lastError) &&
+                            (delivery.lastError.StartsWith("HTTP 401", StringComparison.Ordinal) ||
+                             delivery.lastError.StartsWith("HTTP 403", StringComparison.Ordinal)))
+                        {
+                            delivery.status = "pending";
+                            updated = true;
+                        }
+                    }
+                    if (updated) Store.Write(path, record);
+                }
+            }
+            catch (Exception ex) { Debug.LogWarning("[Telemetry] " + ex.Message); }
         }
 
         public void TrackSaved(string path)
@@ -200,6 +277,8 @@ namespace Lotba.Game
                     if (!online) wasOnline = false;
                     if (!online || IsDestinationInCooldown(delivery.destination))
                         Notify("Partida pendiente. Se reintentará automáticamente al recuperar conexión.");
+                    else if (IsDestinationPausedForAuth(delivery.destination))
+                        Notify("Partida pendiente. Configurá o actualizá el Token QA para reintentar.");
                     else
                     {
                         Enqueue(path, delivery.destination);
@@ -217,6 +296,7 @@ namespace Lotba.Game
             try
             {
                 destinationRetryAfter.Remove(BaseUrl);
+                authPausedDestinations.Remove(BaseUrl);
                 foreach (string path in Store.Reports())
                 {
                     if (ActiveReport == path) continue;
@@ -247,6 +327,7 @@ namespace Lotba.Game
                 if (string.IsNullOrEmpty(record.originalDestination)) record.originalDestination = BaseUrl;
                 Store.Write(path, record);
                 destinationRetryAfter.Remove(BaseUrl);
+                authPausedDestinations.Remove(BaseUrl);
                 Enqueue(path, BaseUrl);
                 Notify("Envío solicitado al destino seleccionado; runId conservado.");
             }
@@ -286,7 +367,7 @@ namespace Lotba.Game
                 if (operation != null) yield return operation;
                 ConnectionTestSucceeded = operation != null && request.result == UnityWebRequest.Result.Success;
                 ConnectionTestMessage = ConnectionTestSucceeded == true
-                    ? "Conexión exitosa."
+                    ? (HasApiToken ? "Conexión exitosa · Token QA listo." : "Conexión exitosa (falta guardar Token QA para enviar).")
                     : "No se pudo conectar. HTTP " + request.responseCode + " · " + (failure ?? request.error);
             }
             healthCheck = false;
@@ -295,7 +376,7 @@ namespace Lotba.Game
 
         private void Enqueue(string path, string destination)
         {
-            if (string.IsNullOrEmpty(destination) || IsDestinationInCooldown(destination)) return;
+            if (string.IsNullOrEmpty(destination) || IsDestinationBlocked(destination)) return;
             var request = new DeliveryRequest { path = path, destination = destination };
             if (!queued.Add(request.Key)) return;
             requests.Enqueue(request);
@@ -313,7 +394,7 @@ namespace Lotba.Game
                 var work = requests.Dequeue();
                 SessionDeliveryRecord record = null;
                 SessionDelivery delivery = null;
-                if (!IsDestinationInCooldown(work.destination) && File.Exists(work.path))
+                if (!IsDestinationBlocked(work.destination) && File.Exists(work.path))
                 {
                     try
                     {
@@ -357,6 +438,8 @@ namespace Lotba.Game
                 request.uploadHandler = new UploadHandlerRaw(payload);
                 request.downloadHandler = new DownloadHandlerBuffer();
                 request.SetRequestHeader("Content-Type", "application/json");
+                if (HasApiToken)
+                    request.SetRequestHeader("Authorization", "Bearer " + ApiToken);
                 request.timeout = 20;
                 // Keep redirects disabled for POST security (avoids body drop or cross-host leakage).
                 // Production DefaultBaseUrl must point to the canonical non-redirecting HTTPS origin.
@@ -376,36 +459,76 @@ namespace Lotba.Game
                     delivery.deliveredAtUtc = DateTime.UtcNow.ToString("O");
                     delivery.lastError = "";
                     destinationRetryAfter.Remove(delivery.destination);
+                    authPausedDestinations.Remove(delivery.destination);
                 }
                 else
                 {
                     long code = request.responseCode;
-                    bool retry = IsTransientFailure(code);
-                    delivery.status = !string.IsNullOrEmpty(delivery.deliveredAtUtc) ? "delivered" : retry ? "pending" : "rejected";
-                    delivery.lastError = "HTTP " + code + ": " +
-                        (failure ?? request.error ?? "Respuesta sin confirmación válida para este runId.");
-                    if (retry)
+                    if (IsAuthFailure(code))
                     {
-                        destinationRetryAfter[delivery.destination] = Time.realtimeSinceStartup + RetryCooldownSeconds;
-                        if (!HasNetworkConnectivity()) wasOnline = false;
+                        // Keep report pending locally (not permanently rejected) while pausing automatic
+                        // retries for this destination until the QA token is updated or manually retried.
+                        delivery.status = !string.IsNullOrEmpty(delivery.deliveredAtUtc) ? "delivered" : "pending";
+                        delivery.lastError = "HTTP " + code + ": Token QA ausente o inválido. Actualizá el token para reintentar.";
+                        authPausedDestinations.Add(delivery.destination);
+                    }
+                    else
+                    {
+                        bool retry = IsTransientFailure(code);
+                        delivery.status = !string.IsNullOrEmpty(delivery.deliveredAtUtc) ? "delivered" : retry ? "pending" : "rejected";
+                        delivery.lastError = "HTTP " + code + ": " +
+                            (failure ?? request.error ?? "Respuesta sin confirmación válida para este runId.");
+                        if (retry)
+                        {
+                            float cooldownSeconds = ResolveRetryCooldownSeconds(code, request.GetResponseHeader("Retry-After"));
+                            destinationRetryAfter[delivery.destination] = Time.realtimeSinceStartup + cooldownSeconds;
+                            if (!HasNetworkConnectivity()) wasOnline = false;
+                        }
                     }
                 }
                 TryWrite(path, record);
             }
             ActiveReport = null;
+            int remainingCooldown = RemainingCooldownSeconds(delivery.destination);
             Notify(delivery.status == "delivered" && string.IsNullOrEmpty(delivery.lastError)
                 ? "Entrega confirmada: " + record.runId : delivery.lastError +
-                  (IsDestinationInCooldown(delivery.destination)
-                      ? $" · Destino en pausa ({RetryCooldownSeconds:0} s) o hasta recuperar conexión." : ""));
+                  (remainingCooldown > 0
+                      ? $" · Destino en pausa ({remainingCooldown} s) o hasta recuperar conexión." : ""));
         }
+
+        public static float ResolveRetryCooldownSeconds(long responseCode, string retryAfterHeader)
+        {
+            if (responseCode == 429 && !string.IsNullOrWhiteSpace(retryAfterHeader) &&
+                int.TryParse(retryAfterHeader.Trim(), out int retryAfterSeconds) && retryAfterSeconds > 0)
+            {
+                return Mathf.Clamp(retryAfterSeconds, RetryCooldownSeconds, MaxRetryCooldownSeconds);
+            }
+            return RetryCooldownSeconds;
+        }
+
+        private bool IsDestinationBlocked(string destination) =>
+            IsDestinationInCooldown(destination) || IsDestinationPausedForAuth(destination);
+
+        private bool IsDestinationPausedForAuth(string destination) =>
+            !string.IsNullOrEmpty(destination) && authPausedDestinations.Contains(destination);
 
         private bool IsDestinationInCooldown(string destination) =>
             !string.IsNullOrEmpty(destination) &&
             destinationRetryAfter.TryGetValue(destination, out float retryAt) &&
             Time.realtimeSinceStartup < retryAt;
 
+        private int RemainingCooldownSeconds(string destination) =>
+            !string.IsNullOrEmpty(destination) &&
+            destinationRetryAfter.TryGetValue(destination, out float retryAt) &&
+            Time.realtimeSinceStartup < retryAt
+                ? Mathf.Max(1, Mathf.CeilToInt(retryAt - Time.realtimeSinceStartup))
+                : 0;
+
         private static bool HasNetworkConnectivity() =>
             Application.internetReachability != NetworkReachability.NotReachable;
+
+        private static bool IsAuthFailure(long responseCode) =>
+            responseCode == 401 || responseCode == 403;
 
         private static bool IsTransientFailure(long responseCode) =>
             responseCode == 0 || responseCode == 408 || responseCode == 429 || responseCode >= 500;

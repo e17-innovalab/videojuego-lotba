@@ -23,18 +23,21 @@ Unity
 
 - **Node.js 20** (`>= 20.0.0`, probado en `v20.19.0`)
 - **Express** (`^4.21.2`)
+- **`express-rate-limit`** (`^8.7.5`)
 - **`@supabase/supabase-js`** (`^2.109.0`)
 - **PostgreSQL / Supabase**
 - **Node test runner** (`node:test` y `node:assert`)
 
 ## 3. Endpoints
 
-Por defecto escucha en `http://localhost:3000` (configurable con `PORT`).
+Por defecto escucha en `0.0.0.0:3000` (configurable con `PORT` y `HOST`; Render inyecta `PORT` automáticamente).
 
 ### `GET /api/health`
 
-Verifica que el servicio esté activo.
+Verifica que el servicio esté activo (utilizado por el health check de Render y por **Probar conexión** en Unity).
 
+- **Autenticación:** no requiere token.
+- **Rate limiting:** exento de límite por IP.
 - **`200 OK`**:
   ```json
   { "status": "ok" }
@@ -42,8 +45,10 @@ Verifica que el servicio esté activo.
 
 ### `POST /api/v1/sessions`
 
-Recibe un `SessionReport` en JSON, valida su estructura y lo persiste de forma idempotente usando `metadata.runId`.
+Recibe un `SessionReport` en JSON, valida autenticación y estructura, y lo persiste de forma idempotente usando `metadata.runId`.
 
+- **Autenticación:** encabezado `Authorization: Bearer <TELEMETRY_API_TOKEN>` obligatorio (comparación en tiempo constante mediante `SHA-256` + `crypto.timingSafeEqual`).
+- **Rate limiting:** por defecto `60` solicitudes por minuto por IP (`RATE_LIMIT_MAX=60`, `RATE_LIMIT_WINDOW_MS=60000`), detrás de `TRUST_PROXY_HOPS=1`.
 - **Límite de tamaño:** `2 MB`
 - **Idempotencia:** por `metadata.runId`
 
@@ -55,36 +60,38 @@ Respuestas:
 | `200 OK` | `already_exists` | Sesión duplicada ya registrada (`{ "status": "already_exists", "runId": "..." }`) |
 | `400 Bad Request` | `invalid_payload` | Payload inválido (`{ "error": "invalid_payload", "details": [...] }`) |
 | `400 Bad Request` | `invalid_json` | JSON malformado (`{ "error": "invalid_json", "details": [...] }`) |
+| `401 Unauthorized` | `unauthorized` | Token Bearer ausente o inválido (`{ "error": "unauthorized" }`) |
 | `413 Payload Too Large` | `payload_too_large` | El cuerpo supera los 2 MB (`{ "error": "payload_too_large" }`) |
+| `429 Too Many Requests` | `rate_limit_exceeded` | Límite por IP superado (`{ "error": "rate_limit_exceeded", "retryAfterSeconds": N }` + header `Retry-After`) |
 | `500 Internal Server Error` | `internal_server_error` | Error inesperado (`{ "error": "internal_server_error" }`) |
 
-## 4. Modos de almacenamiento
+## 4. Variables de entorno y modos de almacenamiento
 
-### Modo Local (por defecto)
+Copiá `backend/.env.example` a `backend/.env` para desarrollo local (nunca subir `.env` a Git):
 
-Si no están definidas las variables de entorno de Supabase:
+| Variable | Obligatoria en Cloud/Render | Valor por defecto | Descripción |
+| --- | --- | --- | --- |
+| `NODE_ENV` | Sí (`production`) | `development` | Activa validaciones estrictas de arranque cloud (`production`, `RENDER` o `RENDER_SERVICE_ID`). |
+| `PORT` | Inyectada por Render | `3000` | Puerto HTTP en el que escucha Express (`0.0.0.0:$PORT`). |
+| `SUPABASE_URL` | Sí | — | URL del proyecto Supabase (p. ej. `lotba-dev`). |
+| `SUPABASE_SECRET_KEY` | Sí | — | Clave `service_role` server-side de Supabase. **Nunca incluir en Unity ni en Git.** |
+| `TELEMETRY_API_TOKEN` | Sí | — | Token secreto compartido para `Authorization: Bearer <TOKEN>` en `POST /api/v1/sessions`. |
+| `RATE_LIMIT_WINDOW_MS` | No | `60000` | Ventana de rate limiting en milisegundos (`1 min`). |
+| `RATE_LIMIT_MAX` | No | `60` | Máximo de `POST /api/v1/sessions` por IP dentro de cada ventana. |
+| `TRUST_PROXY_HOPS` | No | `1` | Saltos de proxy confiables (`1` para el balanceador de Render, evitando spoofing de `X-Forwarded-For`). |
+| `ALLOW_UNAUTHENTICATED_LOCAL` | Prohibida en cloud | `false` | Solo para pruebas locales explícitas sin token (`ALLOW_UNAUTHENTICATED_LOCAL=true` fuera de `production`). |
 
-- Usa `localSessionStore`.
-- Guarda cada reporte en `backend/data/sessions/session_<runId>.json`.
+### Generación recomendada de `TELEMETRY_API_TOKEN`
 
-### Modo Supabase
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+```
 
-Si están definidas ambas variables:
+### Modos de almacenamiento y fail-fast en el arranque
 
-- `SUPABASE_URL`
-- `SUPABASE_SECRET_KEY`
-
-el backend usa `supabaseSessionStore`.
-
-> [!WARNING]
-> `SUPABASE_SECRET_KEY` es una credencial **exclusivamente server-side**:
-> - Nunca debe ir en Unity.
-> - Nunca debe publicarse en Git.
-> - `backend/.env` está ignorado por Git (usar `backend/.env.example` como plantilla).
-
-### Configuración inválida
-
-Si solo se define una de las dos variables (`SUPABASE_URL` o `SUPABASE_SECRET_KEY`), el backend **falla al iniciar** (`process.exit(1)`) para evitar operar con una configuración parcial de forma silenciosa.
+- **Despliegue Cloud / Render (`NODE_ENV=production` o `RENDER=true`):** el servidor **aborta inmediatamente el arranque** (`process.exit(1)`) si falta cualquiera de `SUPABASE_URL`, `SUPABASE_SECRET_KEY` o `TELEMETRY_API_TOKEN`, o si `ALLOW_UNAUTHENTICATED_LOCAL=true`.
+- **Modo Supabase (local o cloud):** cuando están definidas `SUPABASE_URL` y `SUPABASE_SECRET_KEY`, usa `supabaseSessionStore`. Si solo se define una de las dos, aborta el arranque.
+- **Modo Archivo Local (desarrollo):** si no se definen `SUPABASE_URL` ni `SUPABASE_SECRET_KEY`, usa `localSessionStore` (`backend/data/sessions/session_<runId>.json`), exigiendo igualmente `TELEMETRY_API_TOKEN` salvo que se indique explícitamente `ALLOW_UNAUTHENTICATED_LOCAL=true`.
 
 ## 5. Comandos
 
@@ -162,30 +169,65 @@ Las migraciones ubicadas en `backend/sql/` **deben aplicarse en orden** y **no d
 
 ## 9. Seguridad
 
-- RPC `ingest_session_report(jsonb)` declarada con `SECURITY INVOKER` y permisos `EXECUTE` restringidos a `service_role`.
-- RLS habilitado en `sessions`, `session_events` y `session_recovery_opportunities`; `anon` y `authenticated` sin privilegios sobre tablas, secuencias, funciones ni vistas.
-- `service_role` utilizado exclusivamente por el backend.
-- El rol externo `lotba_bi_readonly` accede únicamente a las 4 vistas `vw_bi_*` mediante `lotba_bi_definer` (`CONNECTION LIMIT 10`, timeouts acotados y `default_transaction_read_only = on`). **Nunca exponer `SUPABASE_SECRET_KEY` ni credenciales en código o herramientas BI.**
-- El cliente Unity mantiene `redirectLimit = 0` en `POST /api/v1/sessions` por seguridad; la URL productiva configurada en `SessionReportTransport.DefaultBaseUrl` debe apuntar al origen **HTTPS canónico sin redirects** (`301`/`302`/`308`).
+- **Autenticación de ingesta (`TELEMETRY_API_TOKEN`):** `POST /api/v1/sessions` exige `Authorization: Bearer <TOKEN>` antes de parsear el cuerpo JSON, comparando hashes `SHA-256` mediante `crypto.timingSafeEqual` en tiempo constante y sin registrar encabezados ni tokens en logs.
+- **Rate limiting (`express-rate-limit`):** `POST /api/v1/sessions` aplica límite configurable por IP (`60 req/min` por defecto) con `trust proxy = 1` para el balanceador de Render y respuesta `HTTP 429` + `Retry-After`. `GET /api/health` queda exento de autenticación y de rate limiting.
+- **RPC `ingest_session_report(jsonb)`:** declarada con `SECURITY INVOKER` y permisos `EXECUTE` restringidos a `service_role`.
+- **Aislamiento en PostgreSQL:** RLS habilitado en `sessions`, `session_events` y `session_recovery_opportunities`; `anon` y `authenticated` sin privilegios sobre tablas, secuencias, funciones ni vistas. `service_role` utilizado exclusivamente por el backend.
+- **Rol BI:** el rol externo `lotba_bi_readonly` accede únicamente a las 4 vistas `vw_bi_*` mediante `lotba_bi_definer` (`CONNECTION LIMIT 10`, timeouts acotados y `default_transaction_read_only = on`). **Nunca exponer `SUPABASE_SECRET_KEY` ni credenciales en código o herramientas BI.**
+- **Transporte HTTPS sin redirecciones:** el cliente Unity exige HTTPS en builds finales y mantiene `redirectLimit = 0` en `POST /api/v1/sessions` (evita pérdida del cuerpo POST o filtración del header `Authorization` hacia otro origen). La URL configurada debe apuntar al origen **HTTPS canónico sin redirects** (`301`/`302`/`308`).
 
-## 10. Tests y validaciones
+## 10. Preparación para despliegue en Render (`lotba-backend-dev`)
 
-- Tests automatizados del backend: `npm test`.
-- Validación en PostgreSQL local (instalación limpia `001`–`007` y simulación incremental sobre roles BI activos):
+Configuración objetivo para el servicio Web Service en Render conectado a Supabase DEV (`lotba-dev`):
+
+- **Nombre sugerido:** `lotba-backend-dev`
+- **Repositorio / Rama:** `e17-innovalab/videojuego-lotba` → `main` (una vez mergeado el PR de seguridad)
+- **Root Directory:** `backend`
+- **Build Command:** `npm ci`
+- **Start Command:** `npm start`
+- **Health Check Path:** `/api/health`
+- **Instance Type:** `Free`
+
+Variables de entorno en Render (cargar en el panel *Environment*, nunca en Git):
+
+- `NODE_ENV=production`
+- `SUPABASE_URL` *(URL del proyecto `lotba-dev`)*
+- `SUPABASE_SECRET_KEY` *(Secret Key `service_role` de `lotba-dev`)*
+- `TELEMETRY_API_TOKEN` *(token aleatorio de >= 32 bytes compartido con el equipo QA)*
+- Opcionales con valor por defecto seguro: `RATE_LIMIT_WINDOW_MS=60000`, `RATE_LIMIT_MAX=60`, `TRUST_PROXY_HOPS=1`.
+
+### Configuración en Unity para QA
+
+En builds con herramientas de desarrollo (`UNITY_EDITOR`, `DEVELOPMENT_BUILD` o `LOTBA_DEVELOPMENT_TOOLS`):
+
+1. Abrir el panel de **Herramientas de desarrollo** dentro del juego.
+2. En la sección **Conexión**, ingresar:
+   - **URL base:** `https://lotba-backend-dev.onrender.com` (sin `/api/v1/sessions` ni barra final).
+   - **Token QA (Bearer):** pegar el valor de `TELEMETRY_API_TOKEN` (el campo lo enmascara en pantalla y nunca lo escribe en los archivos `SessionReport` ni `.delivery.json`).
+3. Presionar **Guardar** (el estado pasa a `Guardado` y habilita automáticamente cualquier partida local pendiente para ese destino, incluidas las pausadas previamente por `HTTP 401`).
+4. Presionar **Probar conexión** para verificar `GET /api/health` (`Conexión exitosa · Token QA listo.`).
+
+## 11. Tests y validaciones
+
+- Tests automatizados del backend: `npm test` (cubre autenticación Bearer válida/ausente/inválida, no exposición en logs, rate limiting `429` + `Retry-After`, protección anti-spoofing de `X-Forwarded-For`, exención de `/api/health`, fail-fast de configuración cloud, idempotencia `201`/`200`, compatibilidad `schemaVersion` `13`/`19`/`20` y recuperación de pendientes tras `401`).
+- Validación en PostgreSQL (`001`–`007`):
   - Compatibilidad de `schemaVersion = 13`, `19`, `20` temprano y `20` definitivo (`v0.5.0`)
   - Ingesta atómica e idempotente de `sessions`, `session_events` y `session_recovery_opportunities`
   - Reconciliación entre payload JSON, tablas base y vistas analíticas/BI
   - Verificación de permisos efectivos permitidos y denegados para `service_role`, `lotba_bi_readonly`, `anon` y `authenticated`
 
-## 11. Estado del entorno
+## 12. Estado del entorno
 
-- Proyecto Supabase utilizado hasta ahora: **DEV (`lotba-dev`)**.
-- Todavía **no existe deploy de producción** de este backend.
-- No publicar Secret Keys ni credenciales.
+- Proyecto Supabase utilizado para QA: **DEV (`lotba-dev`)**.
+- Todavía **no existe deploy de producción** definitivo.
+- No publicar Secret Keys ni tokens en Git.
 - No almacenar ni enviar datos personales de alumnos (únicamente el contexto institucional agregado de jornada/colegio/turno/fecha).
 
-## 12. Limitaciones y observaciones de dominio conocidas
+## 13. Limitaciones conocidas (seguridad QA, infraestructura y dominio)
 
+- **Alcance del Bearer token compartido en cliente:** un token compartido almacenado en `PlayerPrefs` o en un cliente móvil es **una barrera operativa temporal para QA/DEV** (evita ingesta accidental o escaneos oportunistas contra el endpoint público de Render), pero es extraíble por un usuario con acceso físico/root al dispositivo o decompilación. Para producción final se recomienda evolucionar hacia credenciales efímeras por jornada/dispositivo o atestación de plataforma, manteniendo siempre validación estricta server-side y aislamiento de `SUPABASE_SECRET_KEY` en el backend.
+- **Cold start en Render `Free`:** el plan gratuito de Render suspende el contenedor tras ~15 minutos sin tráfico; la primera solicitud posterior puede demorar ~30–60 s en responder, superando el timeout de `20 s` de Unity. El transporte local absorbe este escenario sin pérdida de datos: conserva el `SessionReport` en disco como `pending`, despierta la instancia con ese primer intento y completa la entrega en el reintento automático tras el cooldown de `45 s` (o al presionar **Probar conexión** antes de enviar).
+- **IP pública compartida en escuelas (NAT):** varias tablets conectadas a la misma red Wi-Fi escolar comparten IP de salida. Con `RATE_LIMIT_MAX=60` req/min alcanza holgadamente para decenas de partidas por minuto; si se sincronizaran masivamente colas offline grandes al final de una jornada desde la misma IP, `HTTP 429` + `Retry-After` dosifica la entrega como fallo transitorio sin rechazar ni perder reportes (y puede ampliarse `RATE_LIMIT_MAX` por variable de entorno).
 - **Captura e inmutabilidad de `journey`:** en Unity (`GameController`), el contexto `journey` se exige al iniciar la partida y el botón de administración de jornada permanece oculto durante la carrera, pero el `Snapshot()` se toma al guardar el `SessionReport` al finalizar la partida (`RunState.Finished`). Una vez persistido en disco (`session_<runId>.json`), el archivo es inmutable ante cierres o cambios posteriores de jornada.
 - **Velocidad cero en transiciones (`transition_decision_shown`):** en `v0.5.0`, el corredor se detiene físicamente (`speedKmh = 0`) antes de registrar el evento de transición; por ello `speed_kmh_at_offer` se expone como `NULL` (no `0`) y la velocidad crucero previa se refleja en `base_speed_kmh_at_offer`.
 - **Ventana de salida de transición (`RecoverySourceSection` en `RunSession.Transitions.cs`):** cada sección de transición (`Transition = true`) se extiende unos metros después del punto `Stop` hasta cruzar `zone_entered` hacia el tramo jugable siguiente. Si ocurriera una colisión dentro de esa franja de salida, `AddLossToLedger` la registra en la sección de transición, mientras que la transición siguiente consulta únicamente `RecoverySourceSection` (retrocediendo sobre secciones `Transition = true`); por tanto, esa pérdida suma a `summary.pointsLost` / `gemsLost` pero no se ofrece en `trans-offer-*` (conviene tenerlo presente al contrastar `points_lost` total frente a `SUM(offered_points)`).
