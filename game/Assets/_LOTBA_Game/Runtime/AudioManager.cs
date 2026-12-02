@@ -15,6 +15,9 @@ namespace Lotba.Game
         [SerializeField, Range(0f, 1f)] private float backgroundMusicVolume = .35f;
         [Header("UI sounds")]
         [SerializeField] private AudioClip uiClick, brakeButton, boostButton;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("developmentPanelOpened")]
+        private AudioClip developmentLauncherUnlocked;
+        [SerializeField, Range(0f, 1f)] private float developmentLauncherUnlockedVolume = .35f;
         [SerializeField, Range(0f, 1f)] private float uiClickVolume = .35f, brakeButtonVolume = .55f, boostButtonVolume = .3f;
         [Header("Gameplay sounds")]
         private readonly AudioSource[] airborneSources = new AudioSource[4];
@@ -210,6 +213,8 @@ namespace Lotba.Game
         public void PlayPinkGemMiss() => Play(pinkGemMiss != null ? pinkGemMiss : gemLoss, pinkGemMissVolume);
         public void PlayPinkGemStreakLost() => Play(pinkGemStreakLost, pinkGemStreakLostVolume);
         public void PlayUiClick() => PlayInterface(uiClick, uiClickVolume);
+        public void PlayDevelopmentLauncherUnlocked() =>
+            PlayInterface(developmentLauncherUnlocked, developmentLauncherUnlockedVolume);
         public void PlayBrakePress()
         {
             if (Muted || brakeButton == null) return;

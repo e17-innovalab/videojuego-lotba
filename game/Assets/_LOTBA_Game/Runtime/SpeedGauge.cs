@@ -15,16 +15,19 @@ namespace Lotba.Game
         private const float ArcadeSpeedScale = 1.5f;
         private Color normalLabelColor;
         private Color normalUnitsColor;
-
-        private void Awake()
-        {
-            normalLabelColor = speedLabel.color;
-            normalUnitsColor = speedUnits.color;
-        }
+        private bool colorsInitialized;
 
         public void SetSpeed(float speed, float purchasedSpeed, float elapsed,
             LotbaBrandSettings brand, bool animate)
         {
+            // The HUD can update this dial while its GameObject is inactive.
+            if (!colorsInitialized)
+            {
+                normalLabelColor = speedLabel.color;
+                normalUnitsColor = speedUnits.color;
+                colorsInitialized = true;
+            }
+
             // Compress the simulated pace for the HUD while showing the full bonus from each purchase.
             speed = Mathf.Max(0f, speed);
             float upgrade = Mathf.Min(speed, Mathf.Max(0f, purchasedSpeed));

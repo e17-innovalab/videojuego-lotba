@@ -58,6 +58,7 @@ namespace Lotba.Game
             hud.RecoveryChosen += ChooseRecovery;
             hud.TurboRequested += ActivateTurbo;
             hud.UiClicked += audioFeedback.PlayUiClick;
+            hud.DevelopmentLauncherUnlocked += audioFeedback.PlayDevelopmentLauncherUnlocked;
             world.GemFeedback += OnGem;
             world.PinkGemMissed += OnPinkGemMissed;
             world.ImpactFeedback += OnImpact;
@@ -448,6 +449,7 @@ namespace Lotba.Game
             hud.RecoveryChosen -= ChooseRecovery;
             hud.TurboRequested -= ActivateTurbo;
             hud.UiClicked -= audioFeedback.PlayUiClick;
+            hud.DevelopmentLauncherUnlocked -= audioFeedback.PlayDevelopmentLauncherUnlocked;
             world.GemFeedback -= OnGem;
             world.PinkGemMissed -= OnPinkGemMissed;
             world.ImpactFeedback -= OnImpact;

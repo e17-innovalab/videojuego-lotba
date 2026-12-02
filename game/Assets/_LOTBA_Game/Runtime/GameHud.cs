@@ -7,6 +7,7 @@ namespace Lotba.Game
     public sealed partial class GameHud : MonoBehaviour
     {
         [SerializeField] private TMPro.TMP_Text developmentLabel, identityFooter, buildVersion;
+        [SerializeField] private GameObject mainMenuScreen, raceScreen, pauseScreen;
         [SerializeField] private GameObject readyPanel, pausePanel, resultPanel, raceHud, controls, settingsPanel;
         [SerializeField] private GameObject readyMenuButtons;
         [SerializeField] private UnityEngine.UI.Button start, retry, menu, pause, resume, brake, pauseMenu, exit;
@@ -114,6 +115,7 @@ namespace Lotba.Game
             availableGemIcon = paceCardGemIcon.sprite;
             BindRanking();
             telemetryPanel.Bind();
+            InitializeScreenVisibility();
             if (journeyAdminButton != null) journeyAdminButton.onClick.AddListener(() => JourneyAdminRequested?.Invoke());
             previousQuality.onClick.AddListener(() => QualityRequested?.Invoke(-1));
             keepSpeedButton.onClick.AddListener(() => SpeedChosen?.Invoke(false));
@@ -137,6 +139,20 @@ namespace Lotba.Game
             foreach (var button in GetComponentsInChildren<UnityEngine.UI.Button>(true))
                 if (button != brake && button != turboButton)
                     button.onClick.AddListener(() => UiClicked?.Invoke());
+        }
+
+        private void InitializeScreenVisibility()
+        {
+            raceScreen.SetActive(false);
+            pauseScreen.SetActive(false);
+            settingsPanel.SetActive(false);
+            endingBackground.gameObject.SetActive(false);
+            resultPanel.SetActive(false);
+            CloseRanking();
+            CloseJourneyAdmin();
+            CloseDevelopment();
+            UpdateDevelopmentLauncher(false, false);
+            if (speedOffer != null) speedOffer.gameObject.SetActive(false);
         }
 
         private void BindResponsiveWidths()
@@ -240,7 +256,11 @@ namespace Lotba.Game
                 developmentLabel.fontSizeMax = 17;
             }
             if (identityFooter != null) identityFooter.text = GameIdentity.FooterLabel;
-            if (buildVersion != null) buildVersion.text = $"v{Application.version}";
+            if (buildVersion != null)
+            {
+                buildVersion.text = $"v{Application.version}";
+                buildVersion.gameObject.SetActive(true);
+            }
         }
         public void ResetView()
         {
@@ -295,7 +315,7 @@ namespace Lotba.Game
             {
                 if (word[i] == ' ')
                 {
-                    text.Append("   ");
+                    text.Append("<space=1.2em>");
                     continue;
                 }
                 if (i > 0 && word[i - 1] != ' ') text.Append(' ');
@@ -304,7 +324,7 @@ namespace Lotba.Game
             wordLabel.text = text.ToString();
             if (!wordBanner.gameObject.activeSelf || Time.unscaledTime >= wordBannerUntil)
                 wordBannerStarted = Time.unscaledTime;
-            wordBannerUntil = Time.unscaledTime + (complete ? 3f : 1.6f);
+            wordBannerUntil = Time.unscaledTime + (complete ? 4f : 2f);
         }
 
         private void RenderWordBanner(bool running)
@@ -350,24 +370,25 @@ namespace Lotba.Game
             bool ready = session.State == RunState.Ready;
             bool showReadyMenu = ready && !SettingsOpen && !RankingOpen && !JourneyAdminOpen;
             readyPanel.SetActive(ready);
+            mainMenuScreen.SetActive(ready);
             if (start != null) start.gameObject.SetActive(showReadyMenu);
             if (readyMenuButtons != null) readyMenuButtons.SetActive(showReadyMenu);
             if (journeyAdminButton != null) journeyAdminButton.gameObject.SetActive(showReadyMenu);
-#if UNITY_EDITOR || DEVELOPMENT_BUILD || LOTBA_DEVELOPMENT_TOOLS
-            if (developmentLauncher != null) developmentLauncher.SetActive(showReadyMenu);
-#else
-            if (developmentLauncher != null) developmentLauncher.SetActive(false);
-#endif
+            UpdateDevelopmentLauncher(ready, showReadyMenu);
             bool showPause = session.State == RunState.Paused && !SettingsOpen;
             bool showOffer = running && session.OfferPending && !DecisionCountdownVisible;
             pausePanel.SetActive(showPause);
             if (modalShade != null) modalShade.SetActive(showPause || showOffer);
+            pauseScreen.SetActive(showPause || showOffer);
             settingsPanel.SetActive(SettingsOpen);
             telemetryPanel?.SetReport(finished ? session.Telemetry : null);
             if (finished)
                 RenderEnding(session.Ending, openingEnding, settings, session.BrakeMode);
             else resultPanel.SetActive(false);
             raceHud.SetActive(active); controls.SetActive(active);
+            if (active && !gauge.gameObject.activeSelf)
+                gauge.gameObject.SetActive(true);
+            raceScreen.SetActive(active);
             if (scoreCounterRoot != null) scoreCounterRoot.SetActive(!session.RecoveryActive);
             if (gemCounterRoot != null) gemCounterRoot.SetActive(!session.RecoveryActive);
             if (brakeProgressView != null)
