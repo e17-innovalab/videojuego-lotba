@@ -18,6 +18,7 @@ namespace Lotba.Game
         [SerializeField] private RectTransform saveIcon, rows;
         [SerializeField] private TMP_InputField endpoint;
         [SerializeField] private TMP_Text status, details, confirmText, pageLabel, reportCount, savedState, connectionResult, recordedMetrics, actionStatus;
+        private TMP_InputField apiToken;
         private string selected;
         private int page;
         private Action confirmed;
@@ -53,13 +54,31 @@ namespace Lotba.Game
             }
             endpoint.keyboardType = TouchScreenKeyboardType.Default;
             endpoint.shouldHideMobileInput = false;
+            if (apiToken == null && endpoint.transform.parent != null)
+            {
+                apiToken = Input(endpoint.transform.parent);
+                apiToken.name = "ApiToken";
+                apiToken.transform.SetSiblingIndex(endpoint.transform.GetSiblingIndex() + 1);
+                apiToken.characterLimit = 512;
+                apiToken.keyboardType = TouchScreenKeyboardType.Default;
+                apiToken.shouldHideMobileInput = false;
+                apiToken.contentType = TMP_InputField.ContentType.Password;
+                if (apiToken.placeholder is TMP_Text tokenPlaceholder)
+                    tokenPlaceholder.text = "Token QA (Bearer)";
+                apiToken.onValueChanged.AddListener(_ => UpdateEndpointState());
+            }
             launcher.onClick.AddListener(Open);
             closeButton.onClick.AddListener(Close);
             endpoint.onValueChanged.AddListener(_ => UpdateEndpointState());
             saveEndpoint.onClick.AddListener(() =>
             {
                 CancelConfirmation();
-                if (transport.Configure(endpoint.text)) endpoint.text = transport.BaseUrl;
+                string tokenText = apiToken != null ? apiToken.text : transport.ApiToken;
+                if (transport.Configure(endpoint.text, tokenText))
+                {
+                    endpoint.text = transport.BaseUrl;
+                    if (apiToken != null) apiToken.text = transport.ApiToken;
+                }
                 UpdateEndpointState();
             });
             testConnection.onClick.AddListener(() => transport.TestConnection(endpoint.text));
@@ -82,6 +101,7 @@ namespace Lotba.Game
         private void Open()
         {
             endpoint.text = transport.BaseUrl;
+            if (apiToken != null) apiToken.text = transport.ApiToken;
             selected = null;
             overlay.SetActive(true); overlay.transform.SetAsLastSibling();
             Refresh();
@@ -115,10 +135,15 @@ namespace Lotba.Game
         private void UpdateEndpointState()
         {
             if (savedState == null || saveEndpoint == null) return;
-            bool valid = SessionReportTransport.TryNormalize(endpoint.text, out string normalized, out _);
-            bool saved = valid && normalized == transport.BaseUrl;
-            bool configured = saved && !string.IsNullOrEmpty(normalized);
-            savedState.text = configured ? "Guardado" : saved ? "Sin configurar" : "Sin guardar";
+            bool validUrl = SessionReportTransport.TryNormalize(endpoint.text, out string normalizedUrl, out _);
+            string rawToken = apiToken != null ? apiToken.text : transport.ApiToken;
+            bool validToken = SessionReportTransport.TryNormalizeToken(rawToken, out string normalizedToken, out _);
+            bool saved = validUrl && validToken &&
+                normalizedUrl == transport.BaseUrl &&
+                normalizedToken == transport.ApiToken;
+            bool configured = saved && !string.IsNullOrEmpty(normalizedUrl) && !string.IsNullOrEmpty(normalizedToken);
+            bool partialSaved = saved && !string.IsNullOrEmpty(normalizedUrl) && string.IsNullOrEmpty(normalizedToken);
+            savedState.text = configured ? "Guardado" : partialSaved ? "Falta token QA" : saved ? "Sin configurar" : "Sin guardar";
             savedState.color = configured ? accent : new Color32(245, 192, 93, 255);
             saveEndpoint.interactable = !saved;
             foreach (Transform child in saveIcon) { child.gameObject.SetActive(false); Destroy(child.gameObject); }

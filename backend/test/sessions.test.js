@@ -7,10 +7,19 @@ const path = require('node:path');
 const { createApp } = require('../src/app');
 const { createLocalSessionStore } = require('../src/storage/localSessionStore');
 
+const TEST_API_TOKEN = 'lotba-test-bearer-token-qa-only';
+
+function authJsonHeaders() {
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${TEST_API_TOKEN}`
+  };
+}
+
 async function withServer(fn) {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'lotba-sessions-test-'));
   const store = createLocalSessionStore(tempDir);
-  const app = createApp({ sessionStore: store });
+  const app = createApp({ sessionStore: store, apiToken: TEST_API_TOKEN });
 
   const server = await new Promise((resolve) => {
     const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -454,7 +463,7 @@ test('POST /api/v1/sessions rejects invalid payload with 400', async () => {
   await withServer(async ({ baseUrl }) => {
     const res = await fetch(`${baseUrl}/api/v1/sessions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authJsonHeaders(),
       body: JSON.stringify({ metadata: { runId: '../bad' } })
     });
     assert.equal(res.status, 400);
@@ -468,7 +477,7 @@ test('POST /api/v1/sessions rejects malformed JSON with 400 JSON error', async (
   await withServer(async ({ baseUrl }) => {
     const res = await fetch(`${baseUrl}/api/v1/sessions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authJsonHeaders(),
       body: '{ invalid json'
     });
     assert.equal(res.status, 400);
@@ -484,7 +493,7 @@ test('POST /api/v1/sessions stores valid SessionReport once and deduplicates ret
     // First POST -> 201 Created
     const first = await fetch(`${baseUrl}/api/v1/sessions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authJsonHeaders(),
       body: JSON.stringify(report)
     });
     assert.equal(first.status, 201);
@@ -493,7 +502,7 @@ test('POST /api/v1/sessions stores valid SessionReport once and deduplicates ret
     // Second POST with same runId -> 200 already_exists
     const second = await fetch(`${baseUrl}/api/v1/sessions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authJsonHeaders(),
       body: JSON.stringify(report)
     });
     assert.equal(second.status, 200);
@@ -520,7 +529,7 @@ test('POST /api/v1/sessions rejects payloads larger than 2mb with 413', async ()
 
     const res = await fetch(`${baseUrl}/api/v1/sessions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: authJsonHeaders(),
       body: JSON.stringify(oversizedReport)
     });
     assert.equal(res.status, 413);
@@ -586,7 +595,7 @@ test('POST /api/v1/sessions accepts schemaVersion 13, 19, early 20, and finalize
     for (const report of [v13, v19, v20Early, v20FinalWithJourney, v20FinalEmptyJourney]) {
       const first = await fetch(`${baseUrl}/api/v1/sessions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authJsonHeaders(),
         body: JSON.stringify(report)
       });
       assert.equal(first.status, 201);
@@ -594,7 +603,7 @@ test('POST /api/v1/sessions accepts schemaVersion 13, 19, early 20, and finalize
 
       const retry = await fetch(`${baseUrl}/api/v1/sessions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authJsonHeaders(),
         body: JSON.stringify(report)
       });
       assert.equal(retry.status, 200);
@@ -658,7 +667,7 @@ test('POST /api/v1/sessions validates internal structure of recoveryOpportunitie
       tc.mutate(report);
       const res = await fetch(`${baseUrl}/api/v1/sessions`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: authJsonHeaders(),
         body: JSON.stringify(report)
       });
       assert.equal(res.status, 400, `Expected 400 for case: ${tc.name}`);
