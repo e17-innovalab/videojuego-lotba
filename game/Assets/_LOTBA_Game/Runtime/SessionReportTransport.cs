@@ -11,11 +11,12 @@ namespace Lotba.Game
     /// <summary>One durable report per run; delivery receipts are local and destination-specific.</summary>
     public sealed class SessionReportTransport : MonoBehaviour
     {
-        // Set the final HTTPS base URL here before publishing. Empty disables automatic delivery.
-        public const string DefaultBaseUrl = "";
+        // Default HTTPS base URL for telemetry ingestion (currently QA/DEV on Render). Empty disables automatic delivery.
+        public const string DefaultBaseUrl = "https://lotba-backend-dev.onrender.com";
         // Shared Bearer token is a temporary QA/DEV protection only (extractable from client builds/prefs).
         // Never hardcode secrets in Git, and never write tokens into SessionReport JSON, delivery receipts, or logs.
         public const string DefaultApiToken = "";
+        public const string BundledTokenResourceName = "TelemetryQaToken";
         private const string EndpointPreference = "Lotba.Telemetry.BaseUrl";
         private const string TokenPreference = "Lotba.Telemetry.ApiToken";
         public const string SessionsRoute = "/api/v1/sessions";
@@ -54,13 +55,27 @@ namespace Lotba.Game
         {
             Store = new SessionDeliveryStore(SessionReportWriter.DefaultDirectory);
             BaseUrl = DefaultBaseUrl;
-            ApiToken = DefaultApiToken;
+            ApiToken = LoadBundledTokenOrDefault();
 #if UNITY_EDITOR || DEVELOPMENT_BUILD || LOTBA_DEVELOPMENT_TOOLS
-            string configured = PlayerPrefs.GetString(EndpointPreference, DefaultBaseUrl);
-            if (TryNormalize(configured, out string normalized, out _)) BaseUrl = normalized;
-            string configuredToken = PlayerPrefs.GetString(TokenPreference, DefaultApiToken);
-            if (TryNormalizeToken(configuredToken, out string normalizedToken, out _)) ApiToken = normalizedToken;
+            string configured = PlayerPrefs.GetString(EndpointPreference, "");
+            if (!string.IsNullOrWhiteSpace(configured) && TryNormalize(configured, out string normalized, out _))
+                BaseUrl = normalized;
+            string configuredToken = PlayerPrefs.GetString(TokenPreference, "");
+            if (!string.IsNullOrWhiteSpace(configuredToken) && TryNormalizeToken(configuredToken, out string normalizedToken, out _))
+                ApiToken = normalizedToken;
 #endif
+        }
+
+        private static string LoadBundledTokenOrDefault()
+        {
+            TextAsset asset = Resources.Load<TextAsset>(BundledTokenResourceName);
+            if (asset != null && !string.IsNullOrWhiteSpace(asset.text) &&
+                TryNormalizeToken(asset.text, out string normalized, out _) &&
+                !string.IsNullOrEmpty(normalized))
+            {
+                return normalized;
+            }
+            return DefaultApiToken;
         }
 
         private void Start()
@@ -217,10 +232,18 @@ namespace Lotba.Game
             { Notify(tokenError); return false; }
             bool tokenChanged = ApiToken != normalizedToken;
             BaseUrl = normalizedUrl;
-            ApiToken = normalizedToken;
-            PlayerPrefs.SetString(EndpointPreference, BaseUrl);
-            if (string.IsNullOrEmpty(ApiToken)) PlayerPrefs.DeleteKey(TokenPreference);
-            else PlayerPrefs.SetString(TokenPreference, ApiToken);
+            if (string.IsNullOrEmpty(BaseUrl) || BaseUrl == DefaultBaseUrl) PlayerPrefs.DeleteKey(EndpointPreference);
+            else PlayerPrefs.SetString(EndpointPreference, BaseUrl);
+            if (string.IsNullOrEmpty(normalizedToken))
+            {
+                PlayerPrefs.DeleteKey(TokenPreference);
+                ApiToken = LoadBundledTokenOrDefault();
+            }
+            else
+            {
+                ApiToken = normalizedToken;
+                PlayerPrefs.SetString(TokenPreference, ApiToken);
+            }
             PlayerPrefs.Save();
             if (!string.IsNullOrEmpty(BaseUrl))
             {
