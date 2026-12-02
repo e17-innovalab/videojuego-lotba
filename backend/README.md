@@ -196,16 +196,18 @@ Variables de entorno en Render (cargar en el panel *Environment*, nunca en Git):
 - `TELEMETRY_API_TOKEN` *(token aleatorio de >= 32 bytes compartido con el equipo QA)*
 - Opcionales con valor por defecto seguro: `RATE_LIMIT_WINDOW_MS=60000`, `RATE_LIMIT_MAX=60`, `TRUST_PROXY_HOPS=1`.
 
-### Configuración en Unity para QA
+### Configuración en Unity para QA (Android y Editor)
 
-En builds con herramientas de desarrollo (`UNITY_EDITOR`, `DEVELOPMENT_BUILD` o `LOTBA_DEVELOPMENT_TOOLS`):
+`SessionReportTransport.DefaultBaseUrl` apunta por defecto a `https://lotba-backend-dev.onrender.com` y `LOTBA_DEVELOPMENT_TOOLS` está habilitado en Android/Standalone para el ciclo QA. El token `TELEMETRY_API_TOKEN` se mantiene **fuera de Git** y puede suministrarse de dos maneras complementarias:
 
-1. Abrir el panel de **Herramientas de desarrollo** dentro del juego.
-2. En la sección **Conexión**, ingresar:
-   - **URL base:** `https://lotba-backend-dev.onrender.com` (sin `/api/v1/sessions` ni barra final).
-   - **Token QA (Bearer):** pegar el valor de `TELEMETRY_API_TOKEN` (el campo lo enmascara en pantalla y nunca lo escribe en los archivos `SessionReport` ni `.delivery.json`).
-3. Presionar **Guardar** (el estado pasa a `Guardado` y habilita automáticamente cualquier partida local pendiente para ese destino, incluidas las pausadas previamente por `HTTP 401`).
-4. Presionar **Probar conexión** para verificar `GET /api/health` (`Conexión exitosa · Token QA listo.`).
+- **Opción A — Pre-cargado al generar el APK (recomendado para no tipearlo en cada dispositivo):**
+  1. En Unity Editor, abrir el menú superior **`LOTBA → QA telemetry token...`**.
+  2. Pegar `TELEMETRY_API_TOKEN` y presionar **Guardar local para Build** (escribe `Assets/_LOTBA_Game/Resources/TelemetryQaToken.txt`, ignorado por `.gitignore`).
+  3. Generar el APK normalmente: cada instalación iniciará con la URL de Render y el token listos automáticamente.
+- **Opción B — Desde el dispositivo Android o para rotar el token sin recompilar:**
+  1. Abrir el panel de **Herramientas de desarrollo** dentro del juego (`https://lotba-backend-dev.onrender.com` ya aparece precargado).
+  2. En **Token QA (Bearer)**, pegar `TELEMETRY_API_TOKEN` y presionar **Guardar** (habilita automáticamente cualquier partida local pendiente, incluidas las pausadas por `HTTP 401`).
+  3. Presionar **Probar conexión** para verificar `GET /api/health` (`Conexión exitosa · Token QA listo.`).
 
 ## 11. Tests y validaciones
 

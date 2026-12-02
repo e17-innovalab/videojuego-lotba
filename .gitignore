@@ -34,3 +34,7 @@ Thumbs.db
 *.idea/
 
 **/ProfilerCaptures/**
+
+# Local QA telemetry token bundled optionally at build time (never committed)
+game/Assets/_LOTBA_Game/Resources/
+game/Assets/_LOTBA_Game/Resources.meta
