@@ -36,7 +36,9 @@ El proyecto principal está en [`game/`](game/). Su implementación actual inclu
 
 El recorrido predeterminado va de **La Boca a Obelisco**, con una transición visual continua. Se configura desde el Editor; el jugador no elige escenario. Una escena independiente permite al equipo revisar zonas, módulos y recorridos sin pasar por los menús. La interfaz contempla controles táctiles y teclado, sonido configurable, y vibración en Android.
 
-La configuración actual de partida es de **120 segundos**. Esa duración sirve al prototipo y no equivale al objetivo de 5–8 minutos de la experiencia completa. Las decisiones de riesgo y recuperación, la situación de casi ganar, el registro de eventos y el cierre reflexivo personalizado necesitan consolidarse y validarse con el cliente.
+Durante el recorrido, quien juega puede aumentar la velocidad, intentar recuperar puntos o gemas perdidos y experimentar situaciones de «casi ganar». La partida termina al completar el recorrido, frenar voluntariamente o perder el control por exceso de velocidad. El juego muestra los resultados y registra las acciones de la partida para apoyar la conversación posterior.
+
+La duración se evalúa en pruebas de juego frente al objetivo de **5–8 minutos**. El balance y el cierre reflexivo siguen en validación.
 
 La base técnica permite evaluar jugabilidad y presentación. No implica que se haya validado su efecto educativo ni aprobado una versión final por parte de LOTBA.
 
@@ -66,7 +68,8 @@ La documentación está en [`game/Assets/Docs/`](game/Assets/Docs/README.md), co
 | [`desing/`](desing/) | Espacio de trabajo de diseño |
 | [`gamedesing/`](gamedesing/) | Material de diseño de juego y experimentación |
 | [`tester/`](tester/) | Material de pruebas y distribución al equipo |
-| [`frontend/`](frontend/), [`backend/`](backend/) | Espacios reservados; su participación en la entrega está por definir |
+| [`backend/`](backend/) | Servicio que recibe y guarda reportes de partidas para su análisis |
+| [`frontend/`](frontend/) | Espacio reservado para el frontend |
 
 ## Criterios para iterar
 
