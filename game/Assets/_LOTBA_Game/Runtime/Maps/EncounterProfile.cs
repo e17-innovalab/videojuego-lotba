@@ -96,9 +96,28 @@ namespace Lotba.Game
         [SerializeField, Tooltip("Contenedor utilizado para formar dos portones con un carril libre cada uno.")]
         private ObstacleDefinition containerGateObstacle;
         [SerializeField, Range(0f, 1f)] private float containerGateChance;
+        [SerializeField, Range(0f, 1f)] private float guidedContainerGateChance;
+        [SerializeField, Range(0f, 1f)] private float chainedContainerGateChance;
+        [SerializeField, Range(0f, 1f)] private float containerLabyrinthChance;
+        [SerializeField, Range(4, 8)] private int containerLabyrinthRows = 6;
+        [SerializeField, Range(0f, 1f)] private float splitAfterZigzagChance;
+        [SerializeField, Range(.5f, 1f)] private float containerSequenceGapScale = 1f;
+        [SerializeField, Range(0f, 1f)] private float gemDetourChance;
+        [SerializeField, Range(0f, 1f)] private float rampChoiceChance;
+        [SerializeField] private bool integratedRampsOnly;
+        [SerializeField, Min(0f)] private float pressureHalfTimeSeconds;
         [SerializeField, Min(0), Tooltip("Choques dentro de la ventana que provocan sobrecarga. Cero desactiva el corte.")]
         private int overloadCollisionCount;
         [SerializeField, Min(1f)] private float overloadCollisionWindowSeconds = 10f;
+        [SerializeField] private bool laneChangeChromaticPulse;
+        [SerializeField] private bool rain;
+        [SerializeField, Min(0f), Tooltip("Protección tras un choque. Cero usa la duración estándar.")]
+        private float impactProtectionSeconds;
+
+        public float ImpactProtectionSeconds => impactProtectionSeconds;
+
+        public bool LaneChangeChromaticPulse => laneChangeChromaticPulse;
+        public bool Rain => rain;
 
         public int GemThreads => Mathf.Clamp(gemThreads, 1, 3);
         public float ParallelThreadChance => parallelThreadChance;
@@ -175,6 +194,18 @@ namespace Lotba.Game
         public float HurdleChance => hurdleChance;
         public ObstacleDefinition ContainerGateObstacle => containerGateObstacle;
         public float ContainerGateChance => containerGateChance;
+        public float GuidedContainerGateChance => guidedContainerGateChance;
+        public float ChainedContainerGateChance => chainedContainerGateChance;
+        public float ContainerLabyrinthChance => containerLabyrinthChance;
+        public int ContainerLabyrinthRows => Mathf.Clamp(containerLabyrinthRows, 4, 8);
+        public float SplitAfterZigzagChance => splitAfterZigzagChance;
+        public float ContainerSequenceGapScale => Mathf.Clamp(containerSequenceGapScale, .5f, 1f);
+        public float GemDetourChance => gemDetourChance;
+        public float RampChoiceChance => rampChoiceChance;
+        public bool IntegratedRampsOnly => integratedRampsOnly;
+        public float PressureAt(float drivingSeconds) => pressureHalfTimeSeconds > 0f
+            ? drivingSeconds / (drivingSeconds + pressureHalfTimeSeconds)
+            : 0f;
         public int OverloadCollisionCount => overloadCollisionCount;
         public float OverloadCollisionWindowSeconds => Mathf.Max(1f, overloadCollisionWindowSeconds);
 

@@ -43,6 +43,10 @@ namespace Lotba.Game
                 transitionPatternReservations.Reserve(plan.Corridor);
             }
 
+            float finishDistance = route.FinishDistance;
+            if (finishDistance > 0f)
+                trackReservations.Reserve(new TrackSpan(finishDistance - 24f, finishDistance + 12f));
+
             Transform gatePrefab = settings.SectionGatePrefab;
             if (gatePrefab == null) return;
 
@@ -66,6 +70,13 @@ namespace Lotba.Game
             }
 
             var invitationPrefab = gatePrefab.GetComponent<ChoiceMarkerView>()?.InvitationPrefab;
+            if (finishDistance > 0f)
+            {
+                Transform marker = Instantiate(gatePrefab, transform, false);
+                marker.GetComponent<ChoiceMarkerView>()?.SetFinishLabel();
+                marker.gameObject.SetActive(false);
+                sectionMarkers.Add((marker, finishDistance));
+            }
             if (invitationPrefab != null && sectionTransitions.Length > 0)
             {
                 recoveryInvitation = Instantiate(invitationPrefab, transform, false).transform;

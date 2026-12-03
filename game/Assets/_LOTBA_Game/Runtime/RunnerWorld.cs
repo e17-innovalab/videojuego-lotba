@@ -15,9 +15,16 @@ namespace Lotba.Game
         [SerializeField] private Transform[] pedals;
         [SerializeField] private RoadStreamer roadStream;
         [SerializeField] private Camera worldCamera;
+        [SerializeField] private ChromaticAberrationEffect chromaticAberration;
         public Vector2 RiderScreenPosition => worldCamera.WorldToScreenPoint(rider.position + Vector3.up * 1.2f);
         private float riderDistance;
         internal const float BrakeSlideSeconds = .50f;
+        private const float CollisionFallSeconds = .76f;
+        private const float CollisionGroundHoldSeconds = .22f;
+        internal const float CollisionStopSeconds = CollisionFallSeconds + CollisionGroundHoldSeconds;
+        private bool collisionStop;
+        private readonly System.Collections.Generic.List<Renderer> fallBodyRenderers = new();
+        private readonly System.Collections.Generic.List<Renderer> fallBikeRenderers = new();
         private float brakeSlideStarted = float.NegativeInfinity;
         private Transform riderVisual, steeringPivot, frontWheel, rearWheel;
         private RiderPart hips, torso, head;
@@ -58,6 +65,7 @@ namespace Lotba.Game
             private readonly RiderPart upper, lower, end;
             private readonly Vector3 upperScale, lowerScale;
             public readonly Vector3 JointRoot, Endpoint;
+            public Vector3 PosedEndpoint => end.View != null ? end.View.localPosition : Endpoint;
 
             public RiderLimb(Transform upper, Transform lower, Transform end, Vector3 root)
             {
@@ -94,6 +102,19 @@ namespace Lotba.Game
                 mesh.SetLocalPositionAndRotation((start + end) * .5f, Quaternion.FromToRotation(Vector3.up, segment));
                 restScale.y = segment.magnitude * .25f + .015f;
                 mesh.localScale = restScale;
+            }
+
+            public bool Contains(Transform candidate) =>
+                IsPart(candidate, upper.View) || IsPart(candidate, lower.View) || IsPart(candidate, end.View);
+
+            private static bool IsPart(Transform candidate, Transform part) =>
+                part != null && (candidate == part || candidate.IsChildOf(part));
+
+            public void MovePose(Vector3 pivot, Quaternion rotation, Vector3 offset)
+            {
+                MovePart(upper.View, pivot, rotation, offset);
+                MovePart(lower.View, pivot, rotation, offset);
+                MovePart(end.View, pivot, rotation, offset);
             }
 
             public void Reset()
@@ -157,6 +178,13 @@ namespace Lotba.Game
         private Vector3 cameraOrigin;
         private Quaternion cameraRotation;
         private readonly RunnerCameraPresentation cameraPresentation = new RunnerCameraPresentation();
+        [SerializeField] private RiskFeedbackSettings riskFeedback = new RiskFeedbackSettings();
+        private readonly RiskCameraPulse riskCameraPulse = new RiskCameraPulse();
+        private float riskCameraTarget;
+        private float laneChromaticStarted = float.NegativeInfinity;
+        private float riskRiderRoll;
+        public RiskFeedbackSettings RiskFeedback => riskFeedback;
+        public float RiskIntensity => riskCameraTarget;
         private RunSession cameraSession;
         private bool cameraReducedMotion, cameraBoostEnabled;
         private const float GemSpinDegreesPerSecond = 120f;
@@ -761,8 +789,13 @@ namespace Lotba.Game
             surfaceViews.Clear();
             roadStream.ResetRoad();
             RecenterRider(1);
+            riskCameraTarget = 0f;
+            laneChromaticStarted = float.NegativeInfinity;
+            chromaticAberration?.SetShift(0f);
+            riskCameraPulse.Reset();
             cameraSession = null;
             curtainSession = null;
+            ClearRiskRiderRoll();
             worldCamera.transform.SetLocalPositionAndRotation(cameraOrigin, cameraRotation);
             if (gemFlash != null) gemFlash.enabled = false;
 #if UNITY_EDITOR
@@ -1016,7 +1049,10 @@ namespace Lotba.Game
                 obstacleIntensity: obstacleIntensity,
                 gemIntensity: gemIntensity,
                 recoveryChallengeEnd: cameraSession != null ? cameraSession.RecoveryChallengeEnd : -1f,
-                pinkGemLevel: cameraSession != null ? cameraSession.PinkGemActivationCount : 0
+                pinkGemLevel: cameraSession != null ? cameraSession.PinkGemActivationCount : 0,
+                finalSectionDrivingSeconds: cameraSession?.FinalSectionDrivingSeconds ?? 0f,
+                laneChangeSeconds: settings.LaneChangeTime,
+                obstacleSpacingSpeed: Mathf.Max(0f, speed - (route?.ExtraSpeedBonusAt(distance) ?? 0f))
             );
 
             trackScheduler.PopulateAhead(context);
@@ -1043,6 +1079,79 @@ namespace Lotba.Game
             riderShadow.localScale = new Vector3(riderShadowScale.x * size, riderShadowScale.y, riderShadowScale.z * size);
         }
 
+        public bool HasRainAt(float distance) => EncounterProfileAt(distance)?.Rain == true;
+
+        private bool AllowsLaneChromaticPulse(float distance) =>
+            EncounterProfileAt(distance)?.LaneChangeChromaticPulse == true;
+
+        private EncounterProfile EncounterProfileAt(float distance)
+        {
+            RouteDefinition route = Route;
+            if (route == null || route.Sections.Length == 0) return null;
+            int section = route.SectionAt(distance, out _);
+            return route.Sections[section].EncounterProfile;
+        }
+
+        public void TriggerLaneChangeChromaticPulse(float distance)
+        {
+            if (riskFeedback.laneChangeChromaticPulse && AllowsLaneChromaticPulse(distance))
+                laneChromaticStarted = Time.unscaledTime;
+        }
+
+        public void SetRiskCameraTarget(float displayedKmh, bool active, float distance)
+        {
+            float fullIntensityKmh = Mathf.Max(SpeedGauge.OverloadKmh + 1f, riskFeedback.fullIntensityKmh);
+            float intensity = riskFeedback.previewIntensity && Application.isEditor
+                ? riskFeedback.intensityOverride
+                : Mathf.InverseLerp(SpeedGauge.OverloadKmh, fullIntensityKmh, displayedKmh);
+            riskCameraTarget = active ? intensity : 0f;
+            if (!riskFeedback.chromaticAberration || cameraReducedMotion || riskCameraTarget <= 0f)
+            {
+                laneChromaticStarted = float.NegativeInfinity;
+                chromaticAberration?.SetShift(0f);
+                return;
+            }
+
+            float shift = riskFeedback.chromaticShiftPixels;
+#if UNITY_EDITOR
+            if (riskFeedback.previewChromaticShift) shift = riskFeedback.previewChromaticShiftPixels;
+#endif
+            if (!float.IsNegativeInfinity(laneChromaticStarted))
+            {
+                float duration = Mathf.Max(.04f, riskFeedback.laneChangeChromaticSeconds);
+                float age = (Time.unscaledTime - laneChromaticStarted) / duration;
+                if (age >= 1f || !riskFeedback.laneChangeChromaticPulse || !AllowsLaneChromaticPulse(distance))
+                    laneChromaticStarted = float.NegativeInfinity;
+                else
+                {
+                    float envelope = Mathf.SmoothStep(0f, 1f, age / .18f)
+                        * (1f - Mathf.SmoothStep(0f, 1f, (age - .18f) / .82f));
+                    shift += riskFeedback.laneChangeChromaticPixels * envelope;
+                }
+            }
+
+            chromaticAberration?.SetShift(riskCameraTarget * shift);
+        }
+
+        private void ClearRiskRiderRoll()
+        {
+            if (riskRiderRoll == 0f) return;
+            riderVisual.localRotation *= Quaternion.AngleAxis(-riskRiderRoll, Vector3.forward);
+            riskRiderRoll = 0f;
+        }
+
+        private void UpdateRiskRiderRoll()
+        {
+            ClearRiskRiderRoll();
+            if (riderVisual == null || cameraReducedMotion || !riskFeedback.riderWobble || riskCameraTarget <= 0f)
+                return;
+
+            float phase = Time.unscaledTime * riskFeedback.riderWobbleHz * 2f * Mathf.PI;
+            riskRiderRoll = Mathf.Sin(phase + .25f * Mathf.Sin(phase * .53f))
+                * riskFeedback.riderWobbleDegrees * riskCameraTarget;
+            riderVisual.localRotation *= Quaternion.AngleAxis(riskRiderRoll, Vector3.forward);
+        }
+
         private void UpdateCameraPresentation(float dt)
         {
             // Adapt game state here; the reusable camera owns no session or simulation clock.
@@ -1060,7 +1169,12 @@ namespace Lotba.Game
                 cameraBoostEnabled, cameraSession.BoostActive && !cameraSession.OfferPending, dt,
                 out Vector3 position, out float fov);
             worldCamera.transform.localPosition = position;
-            SetFieldOfView(fov);
+            float sway = riskFeedback.cameraSway && !cameraReducedMotion && riskCameraTarget > 0f
+                ? (Mathf.PerlinNoise(Time.unscaledTime * riskFeedback.swayFrequency, 1f) - .5f)
+                    * 2f * riskFeedback.swayDegrees * riskCameraTarget
+                : 0f;
+            worldCamera.transform.localRotation = cameraRotation * Quaternion.Euler(0f, 0f, sway);
+            SetFieldOfView(fov, riskCameraPulse.Step(cameraReducedMotion ? 0f : riskCameraTarget, dt, riskFeedback));
         }
 
         public void ClearImpactBlink()
@@ -1548,9 +1662,17 @@ namespace Lotba.Game
             gemFlashStarted = Time.unscaledTime;
         }
 
-        public void EndRun(bool braked, float speedBeforeBrake, bool cameraAndParticles, bool progressiveBrake = false)
+        public void EndRun(RunEnding ending, bool collisionOverload, float approachSpeed,
+            bool cameraAndParticles, bool progressiveBrake)
         {
             brakeEffects?.StopHold();
+            ClearRiskRiderRoll();
+            worldCamera.transform.localRotation = cameraRotation;
+            SetFieldOfView(referenceFieldOfView);
+            riskCameraTarget = 0f;
+            laneChromaticStarted = float.NegativeInfinity;
+            chromaticAberration?.SetShift(0f);
+            riskCameraPulse.Reset();
             cameraSession = null;
             impactPresentation.ResetImpactReaction();
             if (recoveryCurtain != null) recoveryCurtain.Clear();
@@ -1560,7 +1682,9 @@ namespace Lotba.Game
             if (gemFlash != null) gemFlash.enabled = false;
             if (letterBeam != null) letterBeam.enabled = false;
             UpdateLetterMotes(null, 0f);
-            if (!braked) return;
+            collisionStop = collisionOverload;
+            if (collisionStop) CacheFallBodyRenderers();
+            if (ending != RunEnding.Brake && ending != RunEnding.RouteComplete && !collisionStop) return;
             if (progressiveBrake)
             {
                 completedProgressiveBrake = true;
@@ -1569,7 +1693,7 @@ namespace Lotba.Game
             }
 
             brakeSlideStarted = Time.unscaledTime;
-            brakeInitialSpeed = Mathf.Max(0f, speedBeforeBrake);
+            brakeInitialSpeed = Mathf.Max(0f, approachSpeed) * (collisionStop ? .35f : 1f);
             brakeStartRotation = riderVisual.localRotation;
             brakeStartSteering = steeringPivot.localRotation;
             brakeStartScale = riderVisual.localScale;
@@ -1578,7 +1702,8 @@ namespace Lotba.Game
             brakeCameraPosition = worldCamera.transform.localPosition;
             brakeCameraFov = referenceFieldOfView;
             brakeCameraEffects = cameraAndParticles;
-            brakeGroundEffects = cameraAndParticles && rearWheel != null && brakeEffects != null &&
+            brakeGroundEffects = (cameraAndParticles || ending == RunEnding.RouteComplete) && !collisionStop &&
+                rearWheel != null && brakeEffects != null &&
                 brakeEffects.HasGroundEffects && rider.localPosition.y <= .06f;
             if (!brakeGroundEffects) return;
             brakeEffects.BeginSkid(brakeSlideStarted);
@@ -1719,6 +1844,7 @@ namespace Lotba.Game
             Quaternion turning = Quaternion.AngleAxis(yaw, Vector3.up) * Quaternion.AngleAxis(roll, Vector3.forward);
             Quaternion flight = Quaternion.AngleAxis(pitch, Vector3.right);
             float frameDamping = lane < 1f ? 1f - Mathf.Exp(-60f * dt) : damping;
+            ClearRiskRiderRoll();
             Quaternion rotation = Quaternion.Slerp(riderVisual.localRotation, turning * flight, frameDamping);
             Quaternion steering = Quaternion.AngleAxis(22f * bank, Vector3.up);
             steeringPivot.localRotation = Quaternion.Slerp(steeringPivot.localRotation, steering, frameDamping);
@@ -1760,7 +1886,7 @@ namespace Lotba.Game
             tyreRadii.x * direction.magnitude + tyreRadii.y * new Vector2(direction.y, direction.z).magnitude;
 
         private void PoseRiderBody(float phase, float sprint, float sway, float bank, float braced,
-            float takeoff, float landing, float skid = 0f)
+            float takeoff, float landing, float skid = 0f, float fall = 0f)
         {
             float rock = Mathf.Clamp01(sprint);
             float hipRoll = -5f * sway;
@@ -1775,7 +1901,7 @@ namespace Lotba.Game
             torso.Apply(Vector3.zero, torsoRotation);
             Quaternion upperBody = hipRotation * torsoRotation;
             Quaternion headCounter = Quaternion.Inverse(upperBody) * Quaternion.Inverse(riderVisual.localRotation);
-            head.Apply(Vector3.zero, Quaternion.Slerp(Quaternion.identity, headCounter, .90f));
+            head.Apply(Vector3.zero, Quaternion.Slerp(Quaternion.identity, headCounter, .90f * (1f - fall)));
 
             Vector3 torsoOrigin = hips.View.localPosition + hipRotation * torso.Position;
             Quaternion steering = steeringPivot.localRotation;
@@ -1824,9 +1950,126 @@ namespace Lotba.Game
             brakeEffects.AddSkidContact(contact, velocity, visualSpeed, Time.unscaledTime);
         }
 
+        private void CacheFallBodyRenderers()
+        {
+            fallBodyRenderers.Clear();
+            fallBikeRenderers.Clear();
+            foreach (Renderer renderer in riderRenderers)
+            {
+                Transform part = renderer.transform;
+                bool belongsToBody = part.IsChildOf(hips.View);
+                foreach (RiderLimb arm in arms) belongsToBody |= arm.Contains(part);
+                foreach (RiderLimb leg in legs) belongsToBody |= leg.Contains(part);
+                if (belongsToBody) fallBodyRenderers.Add(renderer);
+                else if (part.IsChildOf(riderVisual)) fallBikeRenderers.Add(renderer);
+            }
+        }
+
+        private static void MovePart(Transform part, Vector3 pivot, Quaternion rotation, Vector3 offset)
+        {
+            if (part == null) return;
+            part.SetLocalPositionAndRotation(pivot + rotation * (part.localPosition - pivot) + offset,
+                rotation * part.localRotation);
+        }
+
+        private void MoveFallBody(Vector3 pivot, Quaternion rotation, Vector3 offset)
+        {
+            MovePart(hips.View, pivot, rotation, offset);
+            foreach (RiderLimb arm in arms) arm.MovePose(pivot, rotation, offset);
+            foreach (RiderLimb leg in legs) leg.MovePose(pivot, rotation, offset);
+        }
+
+        private void PoseFallLimbs(float pose)
+        {
+            Vector3 hip = hips.View.localPosition;
+            Quaternion upperBody = hips.View.localRotation * torso.View.localRotation;
+            Vector3 shoulders = hip + hips.View.localRotation * torso.View.localPosition;
+            for (int i = 0; i < arms.Length; i++)
+            {
+                RiderLimb arm = arms[i];
+                float side = i == 0 ? -1f : 1f;
+                Vector3 shoulder = shoulders + upperBody * (arm.JointRoot - hips.Position - torso.Position);
+                bool extended = i == 0;
+                Vector3 hand = shoulder + (extended
+                    ? new Vector3(-.52f, .04f, .04f)
+                    : new Vector3(-.12f, .36f, .10f));
+                Vector3 bend = extended ? new Vector3(-.3f, -.8f, .05f) : new Vector3(1f, .05f, .1f);
+                arm.Pose(shoulder, Vector3.Lerp(arm.PosedEndpoint, hand, pose), bend,
+                    Quaternion.Euler(0f, side * 15f * pose, side * 20f * pose));
+            }
+
+            foreach (RiderLimb leg in legs)
+            {
+                Vector3 thigh = hip + hips.View.localRotation * (leg.JointRoot - hips.Position);
+                bool left = leg.JointRoot.x < 0f;
+                Vector3 foot = thigh + (left
+                    ? new Vector3(-.10f, -.56f, -.05f)
+                    : new Vector3(.28f, -.69f, -.03f));
+                Vector3 bend = left ? new Vector3(-1f, .05f, -.12f) : new Vector3(.6f, .15f, -.35f);
+                leg.Pose(thigh, Vector3.Lerp(leg.PosedEndpoint, foot, pose), bend,
+                    Quaternion.Euler(-16f * pose, 0f, (left ? -15f : 12f) * pose));
+            }
+        }
+
+        private static float GroundLift(System.Collections.Generic.List<Renderer> renderers, float ground)
+        {
+            float lowest = float.PositiveInfinity;
+            foreach (Renderer renderer in renderers)
+                lowest = Mathf.Min(lowest, renderer.bounds.min.y);
+            return float.IsPositiveInfinity(lowest) ? 0f : ground - lowest;
+        }
+
+        private void UpdateCollisionFall(float age)
+        {
+            float progress = Mathf.Clamp01(age / CollisionFallSeconds);
+            float release = 1f - (1f - progress) * (1f - progress);
+            float pose = Mathf.SmoothStep(0f, 1f, (progress - .10f) / .68f);
+            float travel = Mathf.Clamp(1.55f + brakeInitialSpeed * .04f, 1.55f, 2.15f) * release;
+            float drift = -.65f * Mathf.SmoothStep(0f, 1f, progress);
+            float roadHeight = Mathf.Min(courseJumpBase, rider.localPosition.y);
+            float ground = rider.position.y + roadHeight - rider.localPosition.y;
+
+            float bikeFall = Mathf.SmoothStep(0f, 1f, (progress - .16f) / .72f);
+            Quaternion bikeRest = Quaternion.Euler(0f, 8f, -86f);
+            riderVisual.SetLocalPositionAndRotation(Vector3.up * brakeStartHeight,
+                Quaternion.Slerp(brakeStartRotation, bikeRest, bikeFall));
+            steeringPivot.localRotation = Quaternion.Slerp(brakeStartSteering, Quaternion.Euler(0f, 18f, 0f), bikeFall);
+            riderVisual.position += Vector3.up * (GroundLift(fallBikeRenderers, ground + .015f) * bikeFall);
+
+            PoseRiderBody(pedalPhase, sprintPose * (1f - pose), riderSway * (1f - pose), 0f,
+                Mathf.Lerp(riderBrace, 1f, pose), 0f, 0f, 0f, 1f);
+            PoseFallLimbs(pose);
+            head.Apply(Vector3.zero, Quaternion.Euler(0f, -24f * pose, 8f * pose));
+
+            Vector3 hip = hips.View.localPosition;
+            Vector3 impactHip = Vector3.up * brakeStartHeight + brakeStartRotation * Vector3.Scale(hip, brakeStartScale);
+            Vector3 hipTarget = rider.TransformPoint(impactHip + new Vector3(drift, 0f, travel));
+            Vector3 offset = riderVisual.InverseTransformPoint(hipTarget) - hip;
+            // Face the ground, with the head pointing diagonally up the track.
+            Quaternion resting = Quaternion.LookRotation(Vector3.down, new Vector3(-.88f, 0f, .48f));
+            Quaternion bodyRotation = Quaternion.Slerp(brakeStartRotation, resting, pose);
+            MoveFallBody(hip, Quaternion.Inverse(riderVisual.localRotation) * bodyRotation, offset);
+
+            float settle = Mathf.SmoothStep(0f, 1f, (progress - .22f) / .63f);
+            float arc = Mathf.Sin(progress * Mathf.PI) * .32f;
+            Vector3 lift = Vector3.up * (GroundLift(fallBodyRenderers, ground + .03f) * settle + arc);
+            MoveFallBody(Vector3.zero, Quaternion.identity, riderVisual.InverseTransformVector(lift));
+
+            UpdateRiderShadow(rider.localPosition.x + drift, 0f, travel);
+            worldCamera.transform.localPosition = brakeCameraPosition + Vector3.forward * (travel * .30f);
+        }
+
         private void UpdateBrakeSlide()
         {
             float age = Time.unscaledTime - brakeSlideStarted;
+            if (collisionStop && !float.IsNegativeInfinity(brakeSlideStarted))
+            {
+                UpdateCollisionFall(age);
+                if (age >= CollisionFallSeconds) brakeSlideStarted = float.NegativeInfinity;
+                brakeEffects?.UpdatePresentation(Time.unscaledTime);
+                return;
+            }
+
             float progress = Mathf.Clamp01(age / BrakeSlideSeconds);
             if (!float.IsNegativeInfinity(brakeSlideStarted))
             {
@@ -1883,6 +2126,7 @@ namespace Lotba.Game
             UpdateProgressiveBrakePresentation();
             UpdateCameraPresentation(Mathf.Min(Time.unscaledDeltaTime, .15f));
             UpdateBrakeSlide();
+            UpdateRiskRiderRoll();
             UpdateRecoveryCurtainPresentation();
             UpdateDepthBend();
             if (refreshDepthBend)
@@ -1944,11 +2188,11 @@ namespace Lotba.Game
             item.Active = false;
             item.View.gameObject.SetActive(false);
         }
-        private void SetFieldOfView(float reference)
+        private void SetFieldOfView(float reference, float offset = 0f)
         {
             referenceFieldOfView = reference;
             float scale = Mathf.Max(1, (9f / 16f) / Mathf.Max(.1f, worldCamera.aspect));
-            worldCamera.fieldOfView = 2 * Mathf.Atan(Mathf.Tan(reference * Mathf.Deg2Rad * .5f) * scale) * Mathf.Rad2Deg;
+            worldCamera.fieldOfView = 2 * Mathf.Atan(Mathf.Tan((reference + offset) * Mathf.Deg2Rad * .5f) * scale) * Mathf.Rad2Deg;
         }
     }
 }

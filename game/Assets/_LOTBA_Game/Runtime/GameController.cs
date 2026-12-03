@@ -131,6 +131,7 @@ namespace Lotba.Game
             world.ConfigureDepthBend(IsHighQuality);
             if (menuRequested && (session.State == RunState.Finished || session.State == RunState.Paused))
             {
+                hud.SetRiskOverlay(0f, 0f, world.RiskFeedback.vignetteRadius, 0f);
                 ResetRun(false);
                 audioFeedback.UpdateMusic(session.State);
                 speedChoiceRequested = null;
@@ -224,7 +225,11 @@ namespace Lotba.Game
                 }
                 if (session.State == RunState.Running)
                 {
-                    if (laneRequested != 0 && session.Move(laneRequested)) audioFeedback.PlayLaneSlide();
+                    if (laneRequested != 0 && session.Move(laneRequested))
+                    {
+                        audioFeedback.PlayLaneSlide();
+                        world.TriggerLaneChangeChromaticPulse(session.Distance);
+                    }
                     if (jumpRequested && world.TryJump(session.Elapsed))
                     {
                         session.RecordJump();
@@ -233,13 +238,16 @@ namespace Lotba.Game
                     float budget = Mathf.Min(Time.unscaledDeltaTime, .15f);
                     while (budget > 0 && session.State == RunState.Running)
                     {
-                        float step = Mathf.Min(.02f, budget); session.Tick(step);
+                        float step = Mathf.Min(.02f, budget);
+                        speedBeforeBrake = session.Speed;
+                        session.Tick(step);
                         if (session.State == RunState.Running)
                         {
                             float obstacleMult = session.RecoveryActive ? 1.6f : (1f + .75f * session.AccumulatedRisk);
                             world.SetEncounterIntensity(1f + .35f * session.AccumulatedRisk,
                                 settings.BaseObstacleIntensity * obstacleMult);
                             int previousDecisions = session.DecisionsShown;
+                            speedBeforeBrake = session.Speed;
                             world.Advance(session, step, false, UseBoostCamera, IsHighQuality);
                             if (session.DecisionsShown > previousDecisions) audioFeedback.PlayDecisionShown();
                         }
@@ -264,10 +272,11 @@ namespace Lotba.Game
             {
                 bool braked = session.Ending == RunEnding.Brake;
                 bool progressiveBrake = braked && session.BrakeMode == BrakingMode.HoldToStop;
-                audioFeedback.EndRun(braked && !progressiveBrake, progressiveBrake);
+                bool reachedFinish = session.Ending == RunEnding.RouteComplete;
+                audioFeedback.EndRun(reachedFinish || (braked && !progressiveBrake), progressiveBrake);
                 devices.CancelFeedback();
-                world.EndRun(braked, speedBeforeBrake, UseBoostCamera,
-                    braked && session.BrakeMode == BrakingMode.HoldToStop);
+                world.EndRun(session.Ending, session.EndedByCollisionOverload, speedBeforeBrake,
+                    UseBoostCamera, progressiveBrake);
             }
             if (session.State == RunState.Finished && !skipTelemetry &&
                 !sessionReportSaved && Time.unscaledTime >= nextReportSaveAttempt)
@@ -277,6 +286,29 @@ namespace Lotba.Game
                 sessionReportSaved = reportPath != null;
                 if (sessionReportSaved) reportTransport.TrackSaved(reportPath);
             }
+            world.SetRiskCameraTarget(SpeedGauge.DisplayedKmh(session.Speed, session.PurchasedSpeed),
+                session.State == RunState.Running && !session.OfferPending && !hud.SettingsOpen && Application.isFocused,
+                session.Distance);
+            RiskFeedbackSettings risk = world.RiskFeedback;
+            float intensity = world.RiskIntensity;
+            bool raining = session.State == RunState.Running && !hud.SettingsOpen &&
+                Application.isFocused && world.HasRainAt(session.Distance);
+            hud.SetRiskOverlay(risk.vignette ? risk.vignetteOpacity * intensity : 0f,
+                risk.speedLines ? risk.speedLineOpacity * intensity : 0f, risk.vignetteRadius,
+                raining && risk.rainVisual ? risk.rainOpacity : 0f);
+            float finishDistance = world.Route.FinishDistance;
+            float hearingIntensity = 0f;
+            if (risk.hearingFade && session.State == RunState.Running && Application.isFocused && finishDistance > 0f)
+            {
+                float end = Mathf.Clamp(risk.hearingFadeComplete, .01f, 1f);
+                float start = Mathf.Clamp(risk.hearingFadeStart, 0f, end - .01f);
+                float progress = session.Distance / finishDistance;
+                hearingIntensity = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, progress));
+            }
+
+            audioFeedback.SetRiskHearing(hearingIntensity, risk.raceAudioReduction, risk.ringingVolume,
+                risk.distortMusic ? risk.musicDistortion : 0f);
+            audioFeedback.SetRiskRain(raining && risk.rainSound ? risk.rainVolume : 0f);
             world.RenderRecoveryCurtain(session);
             world.RenderRecoveryFork(session);
             world.RenderSectionMarkers(session.Distance, session.State == RunState.Running || session.State == RunState.Paused, session.RecoveryForkActive);

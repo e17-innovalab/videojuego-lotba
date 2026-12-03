@@ -52,7 +52,7 @@ namespace Lotba.Game
             RecoveryPointAmount = loss.Points;
             float forkDistance = Distance + 60f;
             float challengeDistance = transitionSettings.RecoveryDistance(RecoveryAmount,
-                RecoveryPointAmount, finishDistance > 0f ? Distance / finishDistance : 0f);
+                RecoveryPointAmount, CourseProgress);
             bool fits = finishDistance <= 0f || forkDistance + challengeDistance + 20f < finishDistance;
             bool hasReward = RecoveryAmount > 0 || RecoveryPointAmount > 0;
             if (!fits || !hasReward)

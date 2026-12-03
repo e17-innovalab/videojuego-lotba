@@ -15,5 +15,10 @@ namespace Lotba.Game
             if (welcomeLabel != null)
                 welcomeLabel.text = $"BIENVENIDOS A\n{zoneName}";
         }
+
+        public void SetFinishLabel()
+        {
+            if (welcomeLabel != null) welcomeLabel.text = "META";
+        }
     }
 }

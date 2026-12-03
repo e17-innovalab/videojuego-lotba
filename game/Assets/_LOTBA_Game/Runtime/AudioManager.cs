@@ -8,7 +8,14 @@ namespace Lotba.Game
     public sealed class AudioManager : MonoBehaviour
     {
         private AudioSource source;
-        private AudioSource musicSource, interfaceSource, brakeSource;
+        private AudioSource musicSource, interfaceSource, brakeSource, rainSource, ringingSource;
+        private AudioDistortionFilter musicDistortion;
+        [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("riskWindLoop")]
+        private AudioClip riskRainLoop;
+        [SerializeField] private AudioClip riskRingingLoop;
+        private float raceAudioGain = 1f;
+        private float MusicVolume => backgroundMusicVolume * MusicLevel * raceAudioGain;
+        private float RaceEffectsVolume => effectsSourceVolume * EffectsLevel * raceAudioGain;
         private static readonly ProfilerMarker StartMusicMarker = new ProfilerMarker("Lotba.Audio.StartMusic");
         [Header("Background music")]
         [SerializeField] private AudioClip backgroundMusic;
@@ -71,8 +78,13 @@ namespace Lotba.Game
             source = GetComponent<AudioSource>();
             effectsSourceVolume = source.volume;
             source.playOnAwake = false;
-            musicSource = CreateAuxiliarySource();
+            // Unity audio filters apply to the GameObject. Isolate music from the race effects.
+            var musicChannel = new GameObject("Music channel");
+            musicChannel.transform.SetParent(transform, false);
+            musicSource = CreateAuxiliarySource(musicChannel);
             musicSource.loop = true;
+            musicDistortion = musicChannel.AddComponent<AudioDistortionFilter>();
+            musicDistortion.enabled = false;
             interfaceSource = CreateAuxiliarySource();
             brakeSource = CreateAuxiliarySource();
             for (int i = 0; i < airborneSources.Length; i++)
@@ -106,12 +118,17 @@ namespace Lotba.Game
 
         private void ApplyLevels()
         {
-            source.volume = effectsSourceVolume * EffectsLevel;
-            if (musicSource != null) musicSource.volume = backgroundMusicVolume * MusicLevel;
+            ApplyRaceAudioGain();
             if (interfaceSource != null) interfaceSource.volume = EffectsLevel;
             if (brakeSource != null) brakeSource.volume = brakeButtonVolume * EffectsLevel;
-            foreach (var voice in airborneSources)
-                if (voice != null) voice.volume = effectsSourceVolume * EffectsLevel;
+        }
+
+        private void ApplyRaceAudioGain()
+        {
+            if (source != null) source.volume = RaceEffectsVolume;
+            if (musicSource != null) musicSource.volume = MusicVolume;
+            foreach (AudioSource voice in airborneSources)
+                if (voice != null) voice.volume = RaceEffectsVolume;
         }
 
         private void ScheduleVolumeSave()
@@ -137,11 +154,56 @@ namespace Lotba.Game
             if (paused) SaveVolumePreferences();
         }
 
-        private void OnDisable() => SaveVolumePreferences();
-
-        private AudioSource CreateAuxiliarySource()
+        private void OnDisable()
         {
-            var voice = gameObject.AddComponent<AudioSource>();
+            rainSource?.Stop();
+            SetRiskHearing(0f, 0f, 0f);
+            SaveVolumePreferences();
+        }
+
+        public void SetRiskRain(float volume) => SetRiskLoop(ref rainSource, riskRainLoop, volume * raceAudioGain);
+
+        public void SetRiskHearing(float intensity, float reduction, float ringingVolume, float distortion = 0f)
+        {
+            float progress = Mathf.Clamp01(intensity);
+            float gain = 1f - progress * Mathf.Clamp01(reduction);
+            if (raceAudioGain != gain)
+            {
+                raceAudioGain = gain;
+                ApplyRaceAudioGain();
+            }
+            if (musicDistortion != null)
+            {
+                float drive = progress * Mathf.Clamp01(distortion);
+                musicDistortion.enabled = drive > .001f && gain > .001f;
+                if (musicDistortion.enabled) musicDistortion.distortionLevel = drive;
+            }
+            SetRiskLoop(ref ringingSource, riskRingingLoop, progress * Mathf.Clamp(ringingVolume, 0f, .5f));
+        }
+
+        private void SetRiskLoop(ref AudioSource loop, AudioClip clip, float volume)
+        {
+            float level = Muted ? 0f : Mathf.Clamp01(volume) * EffectsLevel;
+            if (level <= 0f || clip == null)
+            {
+                if (loop != null && loop.isPlaying) loop.Stop();
+                return;
+            }
+
+            if (loop == null)
+            {
+                loop = CreateAuxiliarySource();
+                loop.loop = true;
+            }
+
+            if (loop.clip != clip) loop.clip = clip;
+            loop.volume = level;
+            if (!loop.isPlaying) loop.Play();
+        }
+
+        private AudioSource CreateAuxiliarySource(GameObject owner = null)
+        {
+            var voice = (owner != null ? owner : gameObject).AddComponent<AudioSource>();
             voice.playOnAwake = false;
             voice.mute = Muted;
             voice.outputAudioMixerGroup = source.outputAudioMixerGroup;
@@ -162,7 +224,7 @@ namespace Lotba.Game
                 musicSource.Pause();
                 return;
             }
-            musicSource.volume = backgroundMusicVolume * MusicLevel;
+            musicSource.volume = MusicVolume;
             if (musicSource.clip == backgroundMusic) musicSource.UnPause();
             else
             {
@@ -258,6 +320,8 @@ namespace Lotba.Game
         private void StopSources(bool preserveBrakePress)
         {
             source.Stop();
+            rainSource?.Stop();
+            SetRiskHearing(0f, 0f, 0f);
             if (!preserveBrakePress) StopBrakePress();
             foreach (AudioSource voice in airborneSources)
                 if (voice != null) voice.Stop();

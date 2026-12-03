@@ -64,6 +64,7 @@ namespace Lotba.Game
         [SerializeField] private TMPro.TMP_Text increaseSpeedDetail, increaseSpeedPrice;
         [SerializeField] private RectTransform increaseSpeedPriceBadge;
         [SerializeField] private BoostSpeedLines boostSpeedLines;
+        public void SetRiskOverlay(float vignette, float lines, float radius, float rain) => boostSpeedLines?.SetRiskOverlay(vignette, lines, radius, rain);
         public void SetSpeedLinesOrigin(Vector2 screenPosition) => boostSpeedLines?.SetScreenOrigin(screenPosition);
         [SerializeField] private RectTransform milestoneBar, milestoneFill, milestoneRider;
         private Vector2 milestoneFillEnd, milestoneRiderMin, milestoneRiderMax;
@@ -174,36 +175,26 @@ namespace Lotba.Game
             effectsVolumeSlider.SetValueWithoutNotify(effects);
         }
 
-        private void RenderEnding(RunEnding ending, bool opening, GameSettings settings, BrakingMode brakingMode)
+        private void RenderEnding(RunSession session, bool opening, GameSettings settings)
         {
+            RunEnding ending = session.Ending;
             if (opening)
             {
                 endingStarted = Time.unscaledTime;
                 endingContinuedAt = float.PositiveInfinity;
                 endingBackground.gameObject.SetActive(true);
-                if (ending != RunEnding.RouteComplete)
-                {
-                    endingReflection.maxVisibleCharacters = 0;
-                    endingReflection.ForceMeshUpdate();
-                    endingReflectionCharacters = endingReflection.textInfo.characterCount;
-                }
-            }
-            if (ending == RunEnding.RouteComplete)
-            {
-                endingBackground.color = Color.clear;
-                endingMessage.alpha = 0f;
-                endingMessage.blocksRaycasts = false;
-                endingContinueButton.interactable = false;
-                endingResults.alpha = 1f;
-                endingResults.interactable = endingResults.blocksRaycasts = true;
-                resultPanel.SetActive(!TelemetryOpen && !RankingOpen);
-                return;
+                endingReflection.text = EndingReflection(session);
+                endingReflection.maxVisibleCharacters = 0;
+                endingReflection.ForceMeshUpdate();
+                endingReflectionCharacters = endingReflection.textInfo.characterCount;
             }
             float age = Time.unscaledTime - endingStarted;
-            float fadeStart = ending == RunEnding.Brake ? RunnerWorld.BrakeSlideSeconds : 0f;
-            if (ending == RunEnding.Brake && brakingMode == BrakingMode.HoldToStop && settings.BrakeEffectsPrefab != null)
+            float fadeStart = ending == RunEnding.Brake || ending == RunEnding.RouteComplete
+                ? RunnerWorld.BrakeSlideSeconds : 0f;
+            if (session.EndedByCollisionOverload) fadeStart = RunnerWorld.CollisionStopSeconds;
+            if (ending == RunEnding.Brake && session.BrakeMode == BrakingMode.HoldToStop && settings.BrakeEffectsPrefab != null)
                 fadeStart = settings.BrakeEffectsPrefab.SettleSeconds;
-            float fadeDuration = ending == RunEnding.Brake ? settings.EndingBrakeFadeSeconds : 0f;
+            float fadeDuration = settings.EndingBrakeFadeSeconds;
             float blackoutAt = fadeStart + fadeDuration;
             float blackout = fadeDuration > 0f
                 ? Mathf.SmoothStep(0f, 1f, (age - fadeStart) / fadeDuration)
@@ -228,6 +219,19 @@ namespace Lotba.Game
             endingResults.interactable = endingResults.blocksRaycasts = reveal >= 1f;
             resultPanel.SetActive(resultsAge >= 0f && !TelemetryOpen && !RankingOpen);
         }
+
+        private static string EndingReflection(RunSession session) => session.Ending switch
+        {
+            RunEnding.Brake => "Elegiste frenar. ¿Qué te ayudó a tomar esa decisión?\n\n" +
+                "Cuando algo te empuja a seguir, hacer una pausa también es una forma de decidir.",
+            RunEnding.RouteComplete => "Llegaste a la meta. ¿Qué ganaste y qué quedó en el camino?\n\n" +
+                "En el juego podés volver a empezar. En la vida real, tus decisiones también pueden afectar a quienes te rodean.\n\n" +
+                "Saber cuándo parar también es ganar.",
+            RunEnding.Overload when session.EndedByCollisionOverload =>
+                "La carrera se detuvo tras varios choques seguidos. ¿En qué momento sentiste que ya no tenías el control?\n\n" +
+                "¿Qué señal te habría ayudado a frenar antes?",
+            _ => "La partida terminó. Si volvieras a ese último tramo, ¿qué harías distinto?"
+        };
 
         private void ContinueEnding()
         {
@@ -383,7 +387,7 @@ namespace Lotba.Game
             settingsPanel.SetActive(SettingsOpen);
             telemetryPanel?.SetReport(finished ? session.Telemetry : null);
             if (finished)
-                RenderEnding(session.Ending, openingEnding, settings, session.BrakeMode);
+                RenderEnding(session, openingEnding, settings);
             else resultPanel.SetActive(false);
             raceHud.SetActive(active); controls.SetActive(active);
             if (active && !gauge.gameObject.activeSelf)
@@ -406,9 +410,11 @@ namespace Lotba.Game
             if (speedOffer != null)
             {
                 speedOffer.gameObject.SetActive(false); // Replaced by the authored transition prefab.
-                milestoneBar.gameObject.SetActive(active && session.HasDecisionProgress &&
+                bool showFinish = session.HasFinishProgress;
+                milestoneBar.gameObject.SetActive(active && (showFinish || session.HasDecisionProgress) &&
                     !session.RecoveryForkActive && !session.RecoveryActive);
-                float progress = Mathf.Lerp(milestoneFill.anchorMin.y, milestoneFillEnd.y, session.OfferProgress);
+                float progress = Mathf.Lerp(milestoneFill.anchorMin.y, milestoneFillEnd.y,
+                    showFinish ? session.FinishProgress : session.OfferProgress);
                 milestoneFill.anchorMax = new Vector2(milestoneFillEnd.x, progress);
                 milestoneRider.anchorMin = new Vector2(milestoneRiderMin.x, milestoneRiderMin.y + progress);
                 milestoneRider.anchorMax = new Vector2(milestoneRiderMax.x, milestoneRiderMax.y + progress);
@@ -453,8 +459,9 @@ namespace Lotba.Game
                 resultTitle.text = session.Ending switch
                 {
                     RunEnding.Brake => "VOS MARCASTE\nEL FINAL",
+                    RunEnding.Overload when session.EndedByCollisionOverload => "LA CARRERA\nSE DETUVO",
                     RunEnding.Overload => "FIN DE LA\nPARTIDA",
-                    _ => "RECORRIDO\nCOMPLETADO"
+                    _ => "LLEGASTE A\nLA META"
                 };
                 resultPoints.text = $"{session.Score:N0} PUNTOS";
                 resultRows[0].text = $"Recorriste {ResultHighlight($"{session.Distance / 1000f:0.0#} km", settings.Brand.White)}";

@@ -15,9 +15,10 @@ namespace Lotba.Game
         public RunTelemetry Telemetry { get; private set; }
         private const float ImpactRecoverySeconds = 2.5f;
         private const float ImpactSpeedLoss = 9f;
-        private const float ImpactProtectionSeconds = 1.1f;
+        private const float DefaultImpactProtectionSeconds = 1.1f;
         private float impactTime = float.NegativeInfinity;
         private float protectedUntil;
+        private float currentImpactProtectionSeconds = DefaultImpactProtectionSeconds;
         private readonly System.Collections.Generic.Queue<float> recentOverloadCollisions = new();
         private int overloadCollisionSection = -1;
         private float previousOfferDistance;
@@ -60,6 +61,7 @@ namespace Lotba.Game
             : 0f;
         public RunState State { get; private set; }
         public RunEnding Ending { get; private set; }
+        public bool EndedByCollisionOverload { get; private set; }
         public float Elapsed { get; private set; }
         public float Distance { get; private set; }
         public float Speed { get; private set; }
@@ -75,9 +77,18 @@ namespace Lotba.Game
         public ResourceAmount LastCollisionLoss { get; private set; }
         public int Lane { get; private set; } = 1;
         private readonly float finishDistance;
+        private readonly float finalSectionStart;
+        public float FinalSectionDrivingSeconds { get; private set; }
+        public bool HasFinishProgress => finishDistance > finalSectionStart && Distance >= finalSectionStart;
+        private float CourseProgress => telemetryRoute != null && telemetryRoute.CourseLength > 0f
+            ? Distance / telemetryRoute.CourseLength
+            : 0f;
+        public float FinishProgress => HasFinishProgress
+            ? (Distance - finalSectionStart) / (finishDistance - finalSectionStart)
+            : 0f;
         public bool IsProtected => Elapsed < protectedUntil;
         public float ProtectionProgress => IsProtected
-            ? Math.Max(0f, 1f - (protectedUntil - Elapsed) / ImpactProtectionSeconds)
+            ? Math.Max(0f, 1f - (protectedUntil - Elapsed) / currentImpactProtectionSeconds)
             : 1f;
 
         public RunSession(GameSettings settings, RouteDefinition telemetryRoute = null)
@@ -92,6 +103,8 @@ namespace Lotba.Game
             RecoveryTurbo = settings.RecoveryTurbo.Capture();
             InitializeTransitions();
             finishDistance = telemetryRoute?.FinishDistance ?? 0f;
+            if (telemetryRoute?.Sections?.Length > 0)
+                telemetryRoute.SectionAt(float.MaxValue, out finalSectionStart);
             Speed = PeakSpeed = settings.InitialSpeed;
         }
 #if UNITY_EDITOR
@@ -203,6 +216,9 @@ namespace Lotba.Game
                 MovementSpeed = Math.Max(0f, (Distance - distanceBeforeStep) / Math.Max(.0001f, step));
             }
             else Distance = nextDistance;
+            if (!RecoveryActive && Distance > finalSectionStart && Distance > distanceBeforeStep)
+                FinalSectionDrivingSeconds += step * (Distance - Math.Max(finalSectionStart, distanceBeforeStep)) /
+                    (Distance - distanceBeforeStep);
             if (Telemetry != null)
             {
                 int section = telemetryRoute.SectionAt(Distance, out _);
@@ -320,26 +336,29 @@ namespace Lotba.Game
                 turbo.Stop();
             }
             impactTime = Elapsed;
-            protectedUntil = impactTime + ImpactProtectionSeconds;
+            int section = telemetryRoute != null ? telemetryRoute.SectionAt(Distance, out _) : -1;
+            var profile = section >= 0 ? telemetryRoute.Sections[section].EncounterProfile : null;
+            float configuredProtection = profile?.ImpactProtectionSeconds ?? 0f;
+            currentImpactProtectionSeconds = configuredProtection > 0f
+                ? configuredProtection : DefaultImpactProtectionSeconds;
+            protectedUntil = impactTime + currentImpactProtectionSeconds;
             if (pinkDodgeEncounter > 0) PinkDodgeCollisions++;
             Record("obstacle_hit", obstacleId, -loss, gemDelta: -gemLoss, duringBoost: duringBoost,
                 pinkDodgeEncounter: pinkDodgeEncounter, streakBefore: lostStreak);
             OnRecoveryImpact(loss, gemLoss);
-            CheckCollisionOverload();
+            CheckCollisionOverload(section, profile);
             return loss;
         }
 
-        private void CheckCollisionOverload()
+        private void CheckCollisionOverload(int section, EncounterProfile profile)
         {
-            if (telemetryRoute == null) return;
-            int section = telemetryRoute.SectionAt(Distance, out _);
+            if (section < 0) return;
             if (section != overloadCollisionSection)
             {
                 recentOverloadCollisions.Clear();
                 overloadCollisionSection = section;
             }
 
-            var profile = telemetryRoute.Sections[section].EncounterProfile;
             if (profile == null || profile.OverloadCollisionCount <= 0) return;
 
             float cutoff = Elapsed - profile.OverloadCollisionWindowSeconds;
@@ -347,7 +366,10 @@ namespace Lotba.Game
                 recentOverloadCollisions.Dequeue();
             recentOverloadCollisions.Enqueue(Elapsed);
             if (recentOverloadCollisions.Count >= profile.OverloadCollisionCount)
+            {
+                EndedByCollisionOverload = true;
                 EndForOverload();
+            }
         }
         public void Pause()
         {

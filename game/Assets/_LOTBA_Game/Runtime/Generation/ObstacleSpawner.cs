@@ -18,6 +18,8 @@ namespace Lotba.Game
         private int previousVehicleLane = -1;
         private float nextElevatedDistance;
         private bool previousEncounterElevated;
+        private float pendingContainerEnd = -1f;
+        private float lastContainerGateEnd = -1f;
         private System.Random random;
 
         public void Reset(int baseSeed)
@@ -29,11 +31,15 @@ namespace Lotba.Game
             previousVehicleLane = -1;
             nextElevatedDistance = 180f;
             previousEncounterElevated = false;
+            pendingContainerEnd = -1f;
+            lastContainerGateEnd = -1f;
         }
 
         public void BeginRecoveryChallenge(float startDistance, float firstAerialDelay)
         {
             previousEncounterElevated = false;
+            pendingContainerEnd = -1f;
+            lastContainerGateEnd = -1f;
             nextObstacleDistance = Mathf.Ceil(startDistance / TrackScheduler.GridStep) * TrackScheduler.GridStep
                 + TrackScheduler.GridStep * 8f;
             nextElevatedDistance = startDistance + Mathf.Max(0f, firstAerialDelay);
@@ -43,6 +49,8 @@ namespace Lotba.Game
         {
             if (!context.Rules.AllowProfileObstacles)
             {
+                pendingContainerEnd = -1f;
+                lastContainerGateEnd = -1f;
                 nextObstacleDistance = Mathf.Max(nextObstacleDistance, context.SpawnHorizon);
                 return;
             }
@@ -53,6 +61,12 @@ namespace Lotba.Game
 
             while (nextObstacleDistance < context.SpawnHorizon)
             {
+                if (pendingContainerEnd >= 0f && TryLinkContainerSequence(context, scheduler))
+                {
+                    wave++;
+                    continue;
+                }
+
                 ObstacleSet catalog = context.Route.MapAtDistance(nextObstacleDistance).Obstacles;
                 if (catalog == null)
                 {
@@ -75,7 +89,7 @@ namespace Lotba.Game
                 float reactionSeconds = profile != null ? profile.ObstacleReactionSecondsAt(routeProgress) : .85f;
                 if (isRecovery && profile != null)
                     reactionSeconds = Mathf.Lerp(profile.ObstacleReactionSeconds, profile.RecoveryAdvancedReactionSeconds, recoveryProgress);
-                float encounterLead = context.Speed * reactionSeconds;
+                float encounterLead = context.ObstacleSpacingSpeed * reactionSeconds;
                 bool recoveryAerialWindow = isRecovery && profile != null &&
                     profile.RecoveryAerialEncounterChance > 0f && nextObstacleDistance >= nextElevatedDistance;
 
@@ -84,10 +98,11 @@ namespace Lotba.Game
                 bool aerialDue = (!isRecovery || recoveryAerialWindow) && context.Rules.AllowElevatedEncounters &&
                     elevatedCatalog.ElevatedBus != null && elevatedCatalog.ElevatedBus.RideableRoof &&
                     nextObstacleDistance >= nextElevatedDistance;
+                bool integratedRampsOnly = !isRecovery && profile != null && profile.IntegratedRampsOnly;
                 if (!isRecovery && (aerialDue || previousEncounterElevated) &&
                     profile != null && profile.RampReactionSeconds > 0f)
-                    encounterLead = context.Speed * profile.RampReactionSeconds;
-                if (aerialDue)
+                    encounterLead = context.ObstacleSpacingSpeed * profile.RampReactionSeconds;
+                if (aerialDue && !integratedRampsOnly)
                 {
                     // Incluye rampa, buses, salto de salida y aterrizaje para no invadir letras
                     // ni encuentros ya reservados a lo largo de un patrón elevado.
@@ -96,7 +111,7 @@ namespace Lotba.Game
                 }
 
                 float encounterStart = nextObstacleDistance - encounterLead - 3f;
-                bool aerialFits = !aerialDue || !scheduler.IsObstacleSpanForbidden(
+                bool aerialFits = integratedRampsOnly || !aerialDue || !scheduler.IsObstacleSpanForbidden(
                     encounterStart, nextObstacleDistance + encounterSpanAhead, isRecovery);
                 if (!isRecovery && !aerialFits && profile != null && profile.ContainerGateChance > 0f)
                     encounterSpanAhead = GroundSpanAhead;
@@ -122,15 +137,16 @@ namespace Lotba.Game
                     (!isRecovery || recoveryAerialWindow && random.NextDouble() <
                         Mathf.Lerp(profile.RecoveryAerialEncounterChance, 1f, routeProgress));
 
-                if (canSpawnElevated)
+                if (canSpawnElevated && TrySpawnElevatedEncounter(elevatedCatalog, context, isRecovery,
+                    routeProgress, scheduler))
                 {
-                    SpawnElevatedEncounter(elevatedCatalog, context, isRecovery, routeProgress, scheduler);
+                    lastContainerGateEnd = -1f;
                     previousEncounterElevated = true;
                     float interval = profile != null
                         ? isRecovery
                             ? profile.RecoveryAerialInterval * Mathf.Lerp(1f,
                                 profile.RecoveryAdvancedAerialIntervalMultiplier, routeProgress)
-                            : Mathf.Max(profile.VehiclePatternInterval, context.Speed * profile.VehiclePatternIntervalSecondsAt(routeProgress))
+                            : Mathf.Max(profile.VehiclePatternInterval, context.ObstacleSpacingSpeed * profile.VehiclePatternIntervalSecondsAt(routeProgress))
                         : 240f;
                     nextElevatedDistance = nextObstacleDistance + interval;
                 }
@@ -162,14 +178,15 @@ namespace Lotba.Game
             float difficulty = Mathf.Clamp01(Mathf.Max(routeProgress, sectionProgress) * 0.75f + (context.ObstacleIntensity - 1f) * 0.25f);
             if (isRecovery) difficulty = Mathf.Lerp(.72f, 1f, routeProgress);
             float speedReactionDistance = profile == null
-                ? context.Speed * .85f
+                ? context.ObstacleSpacingSpeed * .85f
                 : isRecovery
-                    ? context.Speed * Mathf.Lerp(profile.ObstacleReactionSecondsAt(routeProgress),
+                    ? context.ObstacleSpacingSpeed * Mathf.Lerp(profile.ObstacleReactionSecondsAt(routeProgress),
                         profile.RecoveryAdvancedReactionSeconds, routeProgress)
-                    : profile.GroundObstacleGapAt(context.Speed, routeProgress, metresIntoSection);
+                    : profile.GroundObstacleGapAt(context.ObstacleSpacingSpeed, routeProgress, metresIntoSection);
 
-            // Transición suave de carril seguro cada pocas olas
-            if (random.NextDouble() < 0.35)
+            bool followsContainerGate = !isRecovery && profile != null && profile.ContainerSequenceGapScale < 1f &&
+                FollowsContainerGate(context.Route, nextObstacleDistance);
+            if (!followsContainerGate && random.NextDouble() < 0.35)
             {
                 currentSafeLane = Mathf.Clamp(currentSafeLane + (random.Next(2) == 0 ? -1 : 1), 0, 2);
             }
@@ -184,11 +201,18 @@ namespace Lotba.Game
             bool preferLongVehicle = profile != null && random.NextDouble() < profile.LongVehicleChance;
 
             var container = profile != null ? profile.ContainerGateObstacle : null;
+            float pressure = isRecovery || profile == null ? 0f : profile.PressureAt(context.FinalSectionDrivingSeconds);
+            float gateChance = profile == null ? 0f : profile.ContainerGateChance;
+            if (gateChance > 0f) gateChance = Mathf.Lerp(gateChance, 1f, pressure);
             if (!isRecovery && container != null && profile.ContainerGateChance > 0f &&
-                random.NextDouble() < profile.ContainerGateChance &&
-                TrySpawnContainerGates(container, patternZ, speedReactionDistance, context.Route, scheduler, out float gateEnd))
+                random.NextDouble() < gateChance &&
+                (followsContainerGate
+                    ? TryExtendContainerGate(container, speedReactionDistance, pressure, profile, context, scheduler, out float gateEnd)
+                    : TrySpawnContainerGates(container, patternZ, speedReactionDistance, pressure, profile, context, scheduler, out gateEnd)))
             {
                 patternEndZ = gateEnd;
+                if (profile.ContainerSequenceGapScale < 1f)
+                    pendingContainerEnd = lastContainerGateEnd = patternEndZ;
             }
             else if (isHurdleWave)
             {
@@ -218,6 +242,12 @@ namespace Lotba.Game
             float patternClearance = profile != null
                 ? Mathf.Max(profile.ObstacleClearance, speedReactionDistance)
                 : context.Rules.MinimumObstacleSpacing;
+            if (pressure > 0f)
+            {
+                float movementMargin = context.ObstacleSpacingSpeed * (context.LaneChangeSeconds + .22f);
+                patternClearance = Mathf.Max(profile.ObstacleClearance,
+                    Mathf.Lerp(patternClearance, Mathf.Min(patternClearance, movementMargin), pressure));
+            }
             float targetInterval = profile != null
                 ? Mathf.Max(profile.ObstacleIntervalAt(routeProgress), speedReactionDistance)
                 : Mathf.Lerp(27f, 18f, difficulty);
@@ -238,44 +268,248 @@ namespace Lotba.Game
             }
 
             nextObstacleDistance = Mathf.Ceil(nextDistance / TrackScheduler.GridStep) * TrackScheduler.GridStep;
+            if (patternEndZ != lastContainerGateEnd) lastContainerGateEnd = -1f;
         }
 
-        private bool TrySpawnContainerGates(ObstacleDefinition container, float startZ, float reactionDistance,
-            RouteDefinition route, TrackScheduler scheduler, out float endZ)
+        private bool TryLinkContainerSequence(in GenerationContext context, TrackScheduler scheduler)
         {
-            float halfLength = container.Length * .5f;
-            float spacing = Mathf.Ceil((container.Length + reactionDistance) / TrackScheduler.GridStep) * TrackScheduler.GridStep;
-            float secondZ = startZ + spacing;
-            endZ = secondZ + halfLength;
-            if (endZ >= route.SectionEndDistanceAt(startZ) ||
-                scheduler.IsObstacleSpanForbidden(startZ - halfLength, endZ))
+            float previousEnd = pendingContainerEnd;
+            pendingContainerEnd = -1f;
+            if (context.RecoveryActive || context.ActiveZone != ZoneType.Normal)
                 return false;
 
-            int entryLane = currentSafeLane;
-            int exitLane = entryLane == 1 ? (random.Next(2) == 0 ? 0 : 2) : 1;
-            SpawnContainerGate(container, entryLane, startZ, scheduler);
-            SpawnContainerGate(container, exitLane, secondZ, scheduler);
-            currentSafeLane = exitLane;
+            var route = context.Route;
+            int section = route.SectionAt(previousEnd, out float sectionStart);
+            if (route.SectionAt(nextObstacleDistance, out _) != section)
+                return false;
+
+            var profile = context.ProfileAt(previousEnd);
+            var container = profile?.ContainerGateObstacle;
+            var catalog = route.MapAtDistance(previousEnd).Obstacles;
+            if (container == null || profile.ContainerSequenceGapScale >= 1f || catalog == null ||
+                (context.Rules.AllowElevatedEncounters && catalog.ElevatedBus != null &&
+                 catalog.ElevatedBus.RideableRoof && nextObstacleDistance >= nextElevatedDistance))
+                return false;
+
+            float pressure = profile.PressureAt(context.FinalSectionDrivingSeconds);
+            if (random.NextDouble() >= Mathf.Lerp(.45f, 1f, pressure))
+                return false;
+
+            // The opening stays in the current lane. Only the subsequent rows need a lane-change window.
+            float minimumGap = Mathf.Max(TrackScheduler.GridStep,
+                context.ObstacleSpacingSpeed * Mathf.Lerp(.20f, .08f, pressure));
+            float gapScale = profile.ContainerSequenceGapScale * Mathf.Lerp(1f, .45f, pressure);
+            float halfLength = container.Length * .5f;
+            float gap = Mathf.Max(minimumGap, (nextObstacleDistance - previousEnd - halfLength) * gapScale);
+            float startZ = SnapUp(previousEnd + gap + halfLength);
+            if (startZ >= nextObstacleDistance || startZ - halfLength <= context.Distance ||
+                scheduler.IsObstacleSpanForbidden(previousEnd, startZ - halfLength))
+                return false;
+
+            float progress = ZoneProgress(context, profile, startZ);
+            float reactionDistance = profile.GroundObstacleGapAt(context.ObstacleSpacingSpeed, progress, startZ - sectionStart);
+            float switchDistance = context.ObstacleSpacingSpeed * 1.2f * (context.LaneChangeSeconds + .18f);
+            if (!TryExtendContainerGate(container, Mathf.Max(reactionDistance, switchDistance),
+                pressure, profile, context, scheduler, out float endZ))
+                return false;
+
+            pendingContainerEnd = lastContainerGateEnd = endZ;
+            float movementMargin = context.ObstacleSpacingSpeed * (context.LaneChangeSeconds + .22f);
+            float ordinaryGap = Mathf.Max(profile.ObstacleClearance,
+                Mathf.Lerp(reactionDistance, Mathf.Min(reactionDistance, movementMargin), pressure));
+            nextObstacleDistance = SnapUp(endZ + ordinaryGap);
             return true;
         }
+
+        private bool FollowsContainerGate(RouteDefinition route, float distance) =>
+            lastContainerGateEnd >= 0f &&
+            route.SectionAt(lastContainerGateEnd, out _) == route.SectionAt(distance, out _);
+
+        private bool TryExtendContainerGate(ObstacleDefinition container, float reactionDistance, float pressure,
+            EncounterProfile profile, in GenerationContext context, TrackScheduler scheduler, out float endZ)
+        {
+            float startZ = lastContainerGateEnd - container.Length * .5f;
+            return TrySpawnContainerGates(container, startZ, reactionDistance, pressure, profile, context,
+                scheduler, out endZ, reuseEntryGate: true);
+        }
+
+        private bool TrySpawnContainerGates(ObstacleDefinition container, float startZ, float reactionDistance, float pressure,
+            EncounterProfile profile, in GenerationContext context, TrackScheduler scheduler, out float endZ,
+            bool reuseEntryGate = false)
+        {
+            float halfLength = container.Length * .5f;
+            float sectionEnd = GetEncounterSectionEnd(context.Route, startZ);
+            float encounterStart = reuseEntryGate ? lastContainerGateEnd : startZ - halfLength;
+            if (reuseEntryGate && encounterStart <= context.Distance)
+            {
+                endZ = encounterStart;
+                return false;
+            }
+            int entryLane = currentSafeLane;
+            int exitLane = entryLane == 1 ? (random.Next(2) == 0 ? 0 : 2) : 1;
+            float switchDistance = context.ObstacleSpacingSpeed * 1.2f * (context.LaneChangeSeconds + .18f);
+            if (reuseEntryGate) reactionDistance = Mathf.Max(reactionDistance, switchDistance);
+            if (profile.ContainerLabyrinthChance > 0f &&
+                random.NextDouble() < profile.ContainerLabyrinthChance * Mathf.Lerp(.65f, 1f, pressure) &&
+                TrySpawnContainerLabyrinth(container, profile.ContainerLabyrinthRows, startZ, encounterStart,
+                    sectionEnd, switchDistance, exitLane, reuseEntryGate, scheduler, out endZ))
+                return true;
+
+            float spacing = SnapUp(container.Length + reactionDistance);
+            float secondZ = startZ + spacing;
+            if (profile.ChainedContainerGateChance > 0f && pressure > 0f &&
+                random.NextDouble() < profile.ChainedContainerGateChance * pressure)
+            {
+                float chainedSpacing = SnapUp(container.Length + Mathf.Max(reactionDistance, switchDistance));
+                float middleZ = startZ + chainedSpacing;
+                float thirdZ = middleZ + chainedSpacing;
+                if (profile.SplitAfterZigzagChance > 0f && random.NextDouble() < profile.SplitAfterZigzagChance &&
+                    TrySpawnSplitAfterZigzag(container, entryLane, exitLane, startZ, middleZ, thirdZ,
+                        sectionEnd, reactionDistance, switchDistance, context.Rules.AllowCommonGems, scheduler, out endZ,
+                        reuseEntryGate))
+                    return true;
+
+                endZ = thirdZ + halfLength;
+                if (endZ < sectionEnd && !scheduler.IsObstacleSpanForbidden(encounterStart, endZ))
+                {
+                    if (!reuseEntryGate) SpawnContainerGate(container, entryLane, startZ, scheduler);
+                    SpawnContainerGate(container, exitLane, middleZ, scheduler);
+                    SpawnContainerGate(container, entryLane, thirdZ, scheduler);
+                    return true;
+                }
+            }
+
+            bool tryGuide = profile.GuidedContainerGateChance > 0f &&
+                context.Rules.AllowCommonGems && random.NextDouble() < profile.GuidedContainerGateChance;
+            float guideSpacing = SnapUp(Mathf.Max(TrackScheduler.GridStep, context.Speed * .10f));
+            float guideStart = SnapUp(startZ + halfLength + TrackScheduler.GridStep + switchDistance);
+            float guideLast = guideStart + 2f * guideSpacing;
+            bool detour = !reuseEntryGate && tryGuide && profile.GemDetourChance > 0f &&
+                random.NextDouble() < profile.GemDetourChance;
+            if (tryGuide)
+            {
+                float returnDistance = detour ? switchDistance : 0f;
+                float guidedSecondZ = Mathf.Max(secondZ,
+                    SnapUp(guideLast + halfLength + TrackScheduler.GridStep + returnDistance));
+                tryGuide = guidedSecondZ + halfLength < sectionEnd &&
+                    !scheduler.IsObstacleSpanForbidden(encounterStart, guidedSecondZ + halfLength) &&
+                    scheduler.CanPlaceGuideRow(guideStart, guideSpacing);
+                if (tryGuide) secondZ = guidedSecondZ;
+            }
+            endZ = secondZ + halfLength;
+            if (endZ >= sectionEnd ||
+                scheduler.IsObstacleSpanForbidden(encounterStart, endZ))
+                return false;
+
+            int finalLane = tryGuide && detour ? entryLane : exitLane;
+            if (!reuseEntryGate) SpawnContainerGate(container, entryLane, startZ, scheduler);
+            SpawnContainerGate(container, finalLane, secondZ, scheduler);
+            if (tryGuide) scheduler.PlaceGuideGems(exitLane, guideStart, guideSpacing);
+            currentSafeLane = finalLane;
+            return true;
+        }
+
+        private bool TrySpawnContainerLabyrinth(ObstacleDefinition container, int rowCount, float startZ,
+            float encounterStart, float sectionEnd, float switchDistance, int firstExitLane, bool reuseEntryGate,
+            TrackScheduler scheduler, out float endZ)
+        {
+            float spacing = SnapUp(container.Length + Mathf.Max(TrackScheduler.GridStep, switchDistance));
+            endZ = startZ + (rowCount - 1) * spacing + container.Length * .5f;
+            if (endZ >= sectionEnd || scheduler.IsObstacleSpanForbidden(encounterStart, endZ))
+                return false;
+
+            // Alternate outer lanes through the centre so every crossing needs just one swipe.
+            int lane = currentSafeLane;
+            int nextSide = lane == 1 ? firstExitLane : 2 - lane;
+            if (!reuseEntryGate) SpawnContainerGate(container, lane, startZ, scheduler);
+            for (int row = 1; row < rowCount; row++)
+            {
+                if (lane == 1)
+                {
+                    lane = nextSide;
+                    nextSide = 2 - nextSide;
+                }
+                else
+                    lane = 1;
+                SpawnContainerGate(container, lane, startZ + row * spacing, scheduler);
+            }
+            currentSafeLane = lane;
+            return true;
+        }
+
+        private bool TrySpawnSplitAfterZigzag(ObstacleDefinition container, int entryLane, int zigzagLane,
+            float firstZ, float middleZ, float thirdZ, float sectionEnd, float reactionDistance,
+            float switchDistance, bool allowGuideGems, TrackScheduler scheduler, out float endZ, bool reuseEntryGate)
+        {
+            float halfLength = container.Length * .5f;
+            bool needsCenterGate = zigzagLane != 1;
+            float centerGateZ = needsCenterGate ? thirdZ : middleZ;
+            float branchSpacing = SnapUp(container.Length +
+                Mathf.Max(switchDistance, Mathf.Min(reactionDistance, switchDistance + TrackScheduler.GridStep)));
+            float splitZ = centerGateZ + branchSpacing;
+            float mergeZ = splitZ + branchSpacing;
+            endZ = mergeZ + halfLength;
+            float encounterStart = reuseEntryGate ? lastContainerGateEnd : firstZ - halfLength;
+            if (endZ >= sectionEnd || scheduler.IsObstacleSpanForbidden(encounterStart, endZ))
+                return false;
+
+            float continuationZ = mergeZ + branchSpacing;
+            float continuationEnd = continuationZ + halfLength;
+            bool canContinue = continuationEnd < sectionEnd &&
+                !scheduler.IsObstacleSpanForbidden(endZ, continuationEnd);
+
+            if (!reuseEntryGate) SpawnContainerGate(container, entryLane, firstZ, scheduler);
+            SpawnContainerGate(container, zigzagLane, middleZ, scheduler);
+            if (needsCenterGate) SpawnContainerGate(container, 1, thirdZ, scheduler);
+            SpawnContainerBlock(container, 1, splitZ, scheduler);
+            SpawnContainerGate(container, 1, mergeZ, scheduler);
+            currentSafeLane = 1;
+            if (canContinue)
+            {
+                int previousSide = zigzagLane == 1 ? entryLane : zigzagLane;
+                currentSafeLane = random.Next(3) == 0 ? previousSide : 2 - previousSide;
+                SpawnContainerGate(container, currentSafeLane, continuationZ, scheduler);
+                // Keep all three gems in the opening so the reward fits the existing encounter.
+                float gemSpacing = TrackScheduler.GridStep;
+                float guideStart = continuationZ - gemSpacing;
+                if (allowGuideGems && halfLength >= gemSpacing && scheduler.CanPlaceGuideRow(guideStart, gemSpacing))
+                    scheduler.PlaceGuideGems(currentSafeLane, guideStart, gemSpacing);
+                endZ = continuationEnd;
+            }
+            return true;
+        }
+
+        private static float GetEncounterSectionEnd(RouteDefinition route, float startZ) =>
+            route.FinishDistance > 0f
+                ? Mathf.Min(route.SectionEndDistanceAt(startZ), route.FinishDistance)
+                : route.SectionEndDistanceAt(startZ);
+
+        private static float SnapUp(float distance) =>
+            Mathf.Ceil(distance / TrackScheduler.GridStep) * TrackScheduler.GridStep;
 
         private static void SpawnContainerGate(ObstacleDefinition container, int openLane, float z,
             TrackScheduler scheduler)
         {
-            float halfLength = container.Length * .5f;
             for (int lane = 0; lane < 3; lane++)
             {
                 if (lane == openLane) continue;
-                scheduler.EmitItem(TrackSpawnItem.CreateObstacle(lane, z, container));
-                scheduler.RegisterObstacleBlock(lane, z - halfLength, z + halfLength, 0f, container.Height);
+                SpawnContainerBlock(container, lane, z, scheduler);
             }
+        }
+
+        private static void SpawnContainerBlock(ObstacleDefinition container, int lane, float z,
+            TrackScheduler scheduler)
+        {
+            float halfLength = container.Length * .5f;
+            scheduler.EmitItem(TrackSpawnItem.CreateObstacle(lane, z, container));
+            scheduler.RegisterObstacleBlock(lane, z - halfLength, z + halfLength, 0f, container.Height);
         }
 
         private static float RouteProgress(in GenerationContext context, float distance)
         {
-            float finishDistance = context.Route != null ? context.Route.FinishDistance : 0f;
-            return finishDistance > 0f
-                ? Mathf.Clamp01(distance / finishDistance)
+            float courseLength = context.Route != null ? context.Route.CourseLength : 0f;
+            return courseLength > 0f
+                ? Mathf.Clamp01(distance / courseLength)
                 : Mathf.Clamp01(distance / 1800f);
         }
 
@@ -416,20 +650,27 @@ namespace Lotba.Game
             return maxEndZ;
         }
 
-        private void SpawnElevatedEncounter(ObstacleSet catalog, in GenerationContext context, bool isRecovery,
+        private bool TrySpawnElevatedEncounter(ObstacleSet catalog, in GenerationContext context, bool isRecovery,
             float routeProgress, TrackScheduler scheduler)
         {
             EncounterProfile profile = context.ProfileAt(nextObstacleDistance);
             ObstacleDefinition bus = catalog.PickPatternVehicle(random);
             if (bus == null || !bus.RideableRoof)
             {
+                if (!isRecovery && profile != null && profile.IntegratedRampsOnly) return false;
                 nextObstacleDistance += 20f;
-                return;
+                return true;
             }
 
-            int lane = previousVehicleLane < 0 ? currentSafeLane : (previousVehicleLane + 1 + random.Next(2)) % 3;
-            previousVehicleLane = lane;
-            currentSafeLane = lane;
+            bool integratedRampsOnly = !isRecovery && profile != null && profile.IntegratedRampsOnly;
+            bool followsGate = !isRecovery && profile != null &&
+                (integratedRampsOnly || profile.ContainerSequenceGapScale < 1f) &&
+                FollowsContainerGate(context.Route, nextObstacleDistance);
+            if (integratedRampsOnly && (!followsGate || context.RecoveryActive)) return false;
+
+            int lane = followsGate || previousVehicleLane < 0
+                ? currentSafeLane
+                : (previousVehicleLane + 1 + random.Next(2)) % 3;
             int neighborLane = lane == 1 ? (random.Next(2) == 0 ? 0 : 2) : 1;
 
             float busLength = bus.Length;
@@ -442,7 +683,26 @@ namespace Lotba.Game
             // La bajada desde el techo usa la gravedad del recorrido elevado para
             // que la ventana de aterrizaje coincida con la física del ciclista.
             float speed = Mathf.Max(1f, context.Speed);
+            if (integratedRampsOnly || (!isRecovery && !context.RecoveryActive && profile != null &&
+                profile.RampChoiceChance > 0f && random.NextDouble() < profile.RampChoiceChance))
+            {
+                int rampLane = lane == 1 ? neighborLane : followsGate ? 2 - lane : lane;
+                float approachStart = startZ;
+                if (followsGate)
+                {
+                    float approach = context.ObstacleSpacingSpeed * 1.2f * (context.LaneChangeSeconds + .18f);
+                    approachStart = Mathf.Max(startZ, SnapUp(lastContainerGateEnd + approach));
+                }
+                if (approachStart < GetEncounterSectionEnd(context.Route, startZ) &&
+                    !scheduler.IsObstacleSpanForbidden(startZ, approachStart) &&
+                    TrySpawnRequiredRamp(bus, rampLane, approachStart, approachStart + rampLength,
+                        context, profile, scheduler))
+                    return true;
+                if (integratedRampsOnly) return false;
+            }
 
+            previousVehicleLane = lane;
+            currentSafeLane = lane;
             if (isRecovery)
             {
                 float jumpWeight = Mathf.Lerp(profile != null ? profile.RecoveryBusJumpChance : .6f,
@@ -461,10 +721,10 @@ namespace Lotba.Game
 
                 float recoveryIntensity = Mathf.Max(.5f, context.Rules.ObstacleIntensity * context.ObstacleIntensity);
                 float recoveryMinimumGap = Mathf.Clamp(18f / recoveryIntensity, 12f, 24f);
-                float recoveryGap = Mathf.Ceil(Mathf.Max(recoveryMinimumGap, speed * reactionSeconds) / TrackScheduler.GridStep)
+                float recoveryGap = Mathf.Ceil(Mathf.Max(recoveryMinimumGap, context.ObstacleSpacingSpeed * reactionSeconds) / TrackScheduler.GridStep)
                     * TrackScheduler.GridStep;
                 nextObstacleDistance = patternEnd + recoveryGap;
-                return;
+                return true;
             }
 
             float patternEndZ;
@@ -475,9 +735,9 @@ namespace Lotba.Game
                     bus, speed, scheduler);
                 currentSafeLane = configuredPattern == VehiclePattern.LateralRoofLeap ? neighborLane :
                     configuredPattern == VehiclePattern.SplitLaneBusHops ? (neighborLane == 0 ? 2 : 0) : lane;
-                float configuredGap = RampExitGap(profile, routeProgress, speed, 22f);
+                float configuredGap = RampExitGap(profile, routeProgress, context.ObstacleSpacingSpeed, 22f);
                 nextObstacleDistance = patternEndZ + configuredGap;
-                return;
+                return true;
             }
             bool isRoofBridge = (wave % 2 == 1);
             bool isThreeBusRamp = context.ActiveZone != ZoneType.Recovery && !context.RecoveryActive &&
@@ -554,8 +814,9 @@ namespace Lotba.Game
 
             float intensity = Mathf.Max(0.5f, context.Rules.ObstacleIntensity * context.ObstacleIntensity);
             float minimumGap = Mathf.Clamp(22f / intensity, 15f, 27f);
-            float gap = RampExitGap(profile, routeProgress, speed, minimumGap);
+            float gap = RampExitGap(profile, routeProgress, context.ObstacleSpacingSpeed, minimumGap);
             nextObstacleDistance = patternEndZ + gap;
+            return true;
         }
 
         private static float RampExitGap(EncounterProfile profile, float progress, float speed, float minimumGap)
@@ -568,6 +829,66 @@ namespace Lotba.Game
             }
             return Mathf.Ceil(Mathf.Max(minimumGap, speed * reactionSeconds) / TrackScheduler.GridStep)
                 * TrackScheduler.GridStep;
+        }
+
+        private bool TrySpawnRequiredRamp(ObstacleDefinition bus, int rampLane, float startZ, float rampEndZ,
+            in GenerationContext context, EncounterProfile profile, TrackScheduler scheduler)
+        {
+            var container = profile.ContainerGateObstacle;
+            if (container == null) return false;
+
+            float speed = Mathf.Max(1f, context.Speed);
+            float halfLength = container.Length * .5f;
+            float switchDistance = context.ObstacleSpacingSpeed * 1.2f * (context.LaneChangeSeconds + .22f);
+            // The blockers close both ground lanes at the top of the approach ramp.
+            float gateZ = rampEndZ + halfLength;
+            float firstRoofEnd = rampEndZ + bus.Length;
+            float jumpStart = firstRoofEnd - Mathf.Min(bus.Length * .4f, Mathf.Max(2f, speed * .08f));
+            float jumpEnd = jumpStart + speed * JumpArc.Duration;
+            float landingRoofStart = firstRoofEnd + Mathf.Max(3f, speed * JumpArc.Duration * .6f);
+            float landingRoofMinimumEnd = Mathf.Max(landingRoofStart + container.Length,
+                jumpStart + speed * 1.2f * JumpArc.Duration + TrackScheduler.GridStep);
+            int landingBusCount = Mathf.Max(1, Mathf.CeilToInt((landingRoofMinimumEnd - landingRoofStart) / bus.Length));
+            float roofEnd = landingRoofStart + landingBusCount * bus.Length;
+            float fallSeconds = Mathf.Sqrt(2f * bus.Height / 34f);
+            float endZ = roofEnd + speed * 1.2f * fallSeconds + TrackScheduler.GridStep * 2f;
+            float nextGap = switchDistance;
+            int landingLane = rampLane;
+            float landingGateZ = 0f;
+            if (profile.IntegratedRampsOnly)
+            {
+                float pressure = profile.PressureAt(context.FinalSectionDrivingSeconds);
+                float lateralWindow = context.LaneChangeSeconds + .15f;
+                if (fallSeconds >= lateralWindow && random.NextDouble() < Mathf.Lerp(.35f, .85f, pressure))
+                    landingLane = 1;
+                float timeToGate = Mathf.Max(lateralWindow * 1.2f, fallSeconds - Mathf.Lerp(.02f, .10f, pressure));
+                landingGateZ = SnapUp(roofEnd + speed * timeToGate + halfLength);
+                endZ = Mathf.Max(endZ, landingGateZ + halfLength);
+                nextGap = Mathf.Max(TrackScheduler.GridStep, context.ObstacleSpacingSpeed * (context.LaneChangeSeconds + .10f));
+            }
+            if (endZ + nextGap >= GetEncounterSectionEnd(context.Route, startZ) ||
+                scheduler.IsObstacleSpanForbidden(startZ, endZ))
+                return false;
+
+            scheduler.CreateRamp(rampLane, startZ, rampEndZ, 0f, bus.Height, bus);
+            scheduler.RegisterSurface(new TraversableSurface(rampLane, startZ, rampEndZ, 0f, bus.Height, isRamp: true));
+            AddRoofBus(scheduler, rampLane, rampEndZ, firstRoofEnd, bus, bus.Height);
+            float roofStart = landingRoofStart;
+            for (int i = 0; i < landingBusCount; i++)
+                roofStart = AddTouchingRoofBus(scheduler, rampLane, roofStart, bus, bus.Height);
+            float gemHeight = bus.Height + 1.1f;
+            scheduler.RegisterJumpArc(new JumpArcTrajectory(rampLane, rampLane, jumpStart, jumpEnd,
+                gemHeight, gemHeight + JumpArc.ApexHeight, gemHeight));
+            RegisterRoofExit(scheduler, rampLane, roofEnd, bus.Height, speed, requiresJump: false);
+
+            SpawnContainerGate(container, rampLane, gateZ, scheduler);
+            SpawnContainerGate(container, rampLane, landingRoofStart + halfLength, scheduler);
+            if (profile.IntegratedRampsOnly)
+                SpawnContainerGate(container, landingLane, landingGateZ, scheduler);
+            previousVehicleLane = rampLane;
+            currentSafeLane = landingLane;
+            nextObstacleDistance = SnapUp(endZ + nextGap);
+            return true;
         }
 
         private float SpawnNewAerialPattern(VehiclePattern pattern, int lane, int neighborLane,

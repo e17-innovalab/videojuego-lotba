@@ -98,7 +98,7 @@ namespace Lotba.Game
             float challengeDistance = recoveryOpportunity != null
                 ? recoveryOpportunity.challengeMetres
                 : transitionSettings.RecoveryDistance(RecoveryAmount, RecoveryPointAmount,
-                    finishDistance > 0f ? Distance / finishDistance : 0f);
+                    CourseProgress);
             recoveryChallengeEnd = Distance + challengeDistance;
             recoveryZoneEnd = recoveryChallengeEnd + Math.Max(0f, transitionSettings.recoveryExitBreathMetres);
             recoveryOpportunity.attemptId = "attempt-" + RecoveryAttempts;
@@ -135,7 +135,7 @@ namespace Lotba.Game
             long eligiblePoints = PendingRecoveryPoints;
             int eligibleGems = PendingRecoveryGems;
             float challengeDistance = transitionSettings.RecoveryDistance(eligibleGems, eligiblePoints,
-                finishDistance > 0f ? Distance / finishDistance : 0f);
+                CourseProgress);
 
             recoveryOpportunity = new RunRecoveryOpportunity
             {

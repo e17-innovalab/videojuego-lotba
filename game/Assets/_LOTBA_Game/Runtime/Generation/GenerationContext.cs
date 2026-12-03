@@ -10,6 +10,7 @@ namespace Lotba.Game
     {
         public readonly float Distance;
         public readonly float Speed;
+        public readonly float ObstacleSpacingSpeed;
         public readonly int CurrentLane;
         public readonly int SafeLane;
         public readonly float SpawnHorizon;
@@ -25,6 +26,8 @@ namespace Lotba.Game
         public readonly int Seed;
         public readonly float ObstacleIntensity;
         public readonly float GemIntensity;
+        public readonly float FinalSectionDrivingSeconds;
+        public readonly float LaneChangeSeconds;
 
         public GenerationContext(
             float distance,
@@ -43,10 +46,14 @@ namespace Lotba.Game
             float obstacleIntensity = 1f,
             float gemIntensity = 1f,
             float recoveryChallengeEnd = -1f,
-            int pinkGemLevel = 0)
+            int pinkGemLevel = 0,
+            float finalSectionDrivingSeconds = 0f,
+            float laneChangeSeconds = .2f,
+            float? obstacleSpacingSpeed = null)
         {
             Distance = distance;
             Speed = speed;
+            ObstacleSpacingSpeed = obstacleSpacingSpeed ?? speed;
             CurrentLane = currentLane;
             SafeLane = safeLane;
             SpawnHorizon = spawnHorizon;
@@ -62,12 +69,14 @@ namespace Lotba.Game
             Seed = seed;
             ObstacleIntensity = obstacleIntensity;
             GemIntensity = gemIntensity;
+            FinalSectionDrivingSeconds = finalSectionDrivingSeconds;
+            LaneChangeSeconds = laneChangeSeconds;
         }
 
         public GenerationContext WithHorizon(float newHorizon) => new GenerationContext(
             Distance, Speed, CurrentLane, SafeLane, newHorizon, ActiveZone, Rules, Route,
             Profile, PinkGemsUnlocked, RecoveryActive, RecoveryZoneEnd, Seed, ObstacleIntensity, GemIntensity,
-            RecoveryChallengeEnd, PinkGemLevel
+            RecoveryChallengeEnd, PinkGemLevel, FinalSectionDrivingSeconds, LaneChangeSeconds, ObstacleSpacingSpeed
         );
 
         public EncounterProfile ProfileAt(float distance)

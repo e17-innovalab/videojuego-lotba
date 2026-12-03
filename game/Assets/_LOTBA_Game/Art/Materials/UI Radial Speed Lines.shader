@@ -5,6 +5,14 @@ Shader "LOTBA/UI/Radial Speed Lines"
         [PerRendererData] _MainTex ("Sprite Texture", 2D) = "white" {}
         _Color ("Line Color", Color) = (1,1,1,1)
         _Opacity ("Opacity", Range(0,1)) = 0
+        [NoScaleOffset] _RainMask ("Rain Mask", 2D) = "black" {}
+        _RainOpacity ("Rain Opacity", Range(0,1)) = 0
+        _RainColor ("Rain Color", Color) = (0.70,0.82,0.90,1)
+        _RainSpeed ("Rain Scroll Speed", Float) = 1.35
+        _RiskLines ("Risk Lines", Range(0,1)) = 0
+        _VignetteOpacity ("Vignette Opacity", Range(0,1)) = 0
+        _VignetteRadius ("Vignette Clear Radius", Range(0,1.25)) = 0.58
+        _VignetteColor ("Vignette Color", Color) = (0.035,0.02,0.03,1)
         _SteppedFPS ("Animation FPS", Float) = 12
         _LineSpeedX ("Radial Speed (negative = outward)", Float) = -3
         _LineSpeedY ("Angular Speed", Float) = 0
@@ -51,8 +59,11 @@ Shader "LOTBA/UI/Radial Speed Lines"
             #pragma multi_compile_local _ UNITY_UI_ALPHACLIP
             #include "UnityCG.cginc"
             #include "UnityUI.cginc"
-            sampler2D _MainTex;
-            half4 _Color;
+            sampler2D _MainTex, _RainMask;
+            half4 _Color, _VignetteColor, _RainColor;
+            half _RainOpacity;
+            float _RainSpeed;
+            half _VignetteOpacity, _VignetteRadius, _RiskLines;
             half _Opacity, _CenterFadeEdge, _CenterFade, _LineDensity, _LineFalloff;
             float _SteppedFPS, _LineSpeedX, _LineSpeedY, _LineScaleX, _LineScaleY, _AspectRatio;
             float4 _Center, _ClipRect;
@@ -98,9 +109,9 @@ Shader "LOTBA/UI/Radial Speed Lines"
                 return lerp(lerp(Hash(cell,period),Hash(cell+float2(1,0),period),f.x),
                     lerp(Hash(cell+float2(0,1),period),Hash(cell+float2(1,1),period),f.x),f.y);
             }
-            half4 frag(Varyings input) : SV_Target
+            half LineMask(float2 uv)
             {
-                float2 radial = input.uv - _Center.xy;
+                float2 radial = uv - _Center.xy;
                 radial.x *= max(_AspectRatio, 0.001);
                 float dist = length(radial);
                 float angle = atan2(radial.y,radial.x) * 0.159154943 + 0.5;
@@ -120,9 +131,33 @@ Shader "LOTBA/UI/Radial Speed Lines"
                 half softness = max((half)fwidth(across),max(_LineFalloff * width,0.001h));
                 half shape = saturate((width - across) / softness + 0.5h);
                 half density = smoothstep(_LineDensity,_LineDensity + max(_LineFalloff,0.001h),noise);
-                half lines = shape * density;
+                return shape * density * centerMask;
+            }
+
+            half4 frag(Varyings input) : SV_Target
+            {
                 half4 result = input.color;
-                result.a *= lines * centerMask * _Opacity * tex2D(_MainTex,input.uv).a;
+                half2 edge = abs(input.uv * 2.0h - 1.0h);
+                half vignette = smoothstep(_VignetteRadius, _VignetteRadius + 0.7h, length(edge)) * _VignetteOpacity * _VignetteColor.a;
+                half riskEdge = smoothstep(0.65h, 1.0h, edge.x);
+                half lineStrength = max(_Opacity, _RiskLines * riskEdge);
+                half lineAlpha = 0.0h;
+                if (_Opacity > 0.0h || _RiskLines > 0.0h)
+                    lineAlpha = result.a * LineMask(input.uv) * lineStrength;
+
+                half rain = 0.0h;
+                if (_RainOpacity > 0.0h)
+                {
+                    float2 rainUV = input.uv * float2(1.6 * max(_AspectRatio, 0.4), 1.6);
+                    rainUV += float2(-0.27, 1.0) * (_Time.y * _RainSpeed);
+                    rain = tex2D(_RainMask, rainUV).r * _RainOpacity * _RainColor.a;
+                }
+                half rainAlpha = rain * (1.0h - lineAlpha);
+                half backdrop = vignette * (1.0h - lineAlpha - rainAlpha);
+                half alpha = lineAlpha + rainAlpha + backdrop;
+                result.rgb = (result.rgb * lineAlpha + _RainColor.rgb * rainAlpha +
+                    _VignetteColor.rgb * backdrop) / max(alpha, 0.001h);
+                result.a = alpha * tex2D(_MainTex,input.uv).a;
                 #ifdef UNITY_UI_CLIP_RECT
                 result.a *= UnityGet2DClipping(input.localPosition,_ClipRect);
                 #endif

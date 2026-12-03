@@ -7,12 +7,14 @@ namespace Lotba.Game
     public readonly struct BrakingParameters
     {
         public readonly BrakingMode Mode;
-        public readonly float Deceleration, ReleaseAcceleration;
-        public BrakingParameters(BrakingMode mode, float deceleration, float releaseAcceleration)
+        public readonly float Deceleration, ReleaseAcceleration, StopDurationSeconds;
+        public BrakingParameters(BrakingMode mode, float deceleration, float releaseAcceleration,
+            float stopDurationSeconds = 0f)
         {
             Mode = mode;
             Deceleration = Math.Max(.1f, deceleration);
             ReleaseAcceleration = Math.Max(.1f, releaseAcceleration);
+            StopDurationSeconds = Math.Max(0f, stopDurationSeconds);
         }
     }
 
@@ -21,6 +23,7 @@ namespace Lotba.Game
     {
         private readonly BrakingParameters parameters;
         private float initialSpeed;
+        private float heldSeconds;
         public bool IsHeld { get; private set; }
         public bool IsRestricting { get; private set; }
         public bool Complete => IsHeld && SpeedLimit <= .001f;
@@ -35,11 +38,22 @@ namespace Lotba.Game
             if (held && !IsHeld)
             {
                 initialSpeed = SpeedLimit = Math.Max(0f, currentSpeed);
+                heldSeconds = 0f;
                 IsRestricting = true;
             }
             IsHeld = held;
             if (held)
-                SpeedLimit = parameters.Mode == BrakingMode.Immediate ? 0f : Math.Max(0f, SpeedLimit - parameters.Deceleration * dt);
+            {
+                if (parameters.Mode == BrakingMode.Immediate)
+                    SpeedLimit = 0f;
+                else if (parameters.StopDurationSeconds > 0f)
+                {
+                    heldSeconds += dt;
+                    SpeedLimit = initialSpeed * Math.Max(0f, 1f - heldSeconds / parameters.StopDurationSeconds);
+                }
+                else
+                    SpeedLimit = Math.Max(0f, SpeedLimit - parameters.Deceleration * dt);
+            }
             else if (IsRestricting)
             {
                 SpeedLimit = Math.Min(Math.Max(0f, freeSpeed), SpeedLimit + parameters.ReleaseAcceleration * dt);

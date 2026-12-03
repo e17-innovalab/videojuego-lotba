@@ -13,6 +13,11 @@ namespace Lotba.Game
         [SerializeField, Range(0f,1f)] private float maximumOpacity = 1f;
         private const float Interval = .05f;
         private static readonly int OpacityId = Shader.PropertyToID("_Opacity");
+        private static readonly int RiskLinesId = Shader.PropertyToID("_RiskLines");
+        private static readonly int VignetteId = Shader.PropertyToID("_VignetteOpacity");
+        private static readonly int VignetteRadiusId = Shader.PropertyToID("_VignetteRadius");
+        private static readonly int RainOpacityId = Shader.PropertyToID("_RainOpacity");
+        private float riskLines, vignetteOpacity, vignetteRadius = .58f, rainOpacity;
         private static readonly int CenterId = Shader.PropertyToID("_Center");
         private static readonly int AspectId = Shader.PropertyToID("_AspectRatio");
         private UnityEngine.UI.Image image;
@@ -55,12 +60,53 @@ namespace Lotba.Game
             hasScreenOrigin = true;
         }
 
-        public void HideImmediately()
+        public void SetRiskOverlay(float vignette, float lines, float radius, float rain)
         {
+            if (vignetteOpacity == vignette && riskLines == lines && vignetteRadius == radius && rainOpacity == rain) return;
+            vignetteOpacity = vignette;
+            vignetteRadius = radius;
+            rainOpacity = rain;
+            riskLines = lines;
+            ApplyOverlay();
+        }
+
+        public void HideBoost()
+        {
+            if (!boosting && opacity == 0f) return;
             opacity = 0f;
             boosting = false;
-            if (runtimeMaterial != null) runtimeMaterial.SetFloat(OpacityId,0f);
-            if (image != null) image.enabled = false;
+            ApplyOverlay();
+        }
+
+        public void HideImmediately()
+        {
+            opacity = riskLines = vignetteOpacity = rainOpacity = 0f;
+            boosting = false;
+            ApplyOverlay();
+        }
+
+        private void ApplyOverlay()
+        {
+            if (runtimeMaterial == null) return;
+            bool visible = opacity > 0f || riskLines > 0f || vignetteOpacity > 0f || rainOpacity > 0f;
+            image.enabled = visible;
+            SetOpacity(runtimeMaterial);
+            if (!visible) return;
+            UpdateOrigin();
+            Material rendered = image.materialForRendering;
+            if (rendered == runtimeMaterial) return;
+            SetOpacity(rendered);
+            rendered.SetVector(CenterId, runtimeMaterial.GetVector(CenterId));
+            rendered.SetFloat(AspectId, runtimeMaterial.GetFloat(AspectId));
+        }
+
+        private void SetOpacity(Material material)
+        {
+            material.SetFloat(OpacityId, opacity);
+            material.SetFloat(RiskLinesId, riskLines);
+            material.SetFloat(VignetteId, vignetteOpacity);
+            material.SetFloat(VignetteRadiusId, vignetteRadius);
+            material.SetFloat(RainOpacityId, rainOpacity);
         }
 
         private void OnEnable()
@@ -78,21 +124,10 @@ namespace Lotba.Game
             nextTick = now + Interval;
             float target = boosting ? maximumOpacity * Mathf.InverseLerp(minSpeedThreshold,
                 Mathf.Max(minSpeedThreshold + .01f,maxSprintSpeed),speed) : 0f;
-            if (target == 0f && opacity == 0f) return;
-            opacity = Mathf.MoveTowards(opacity,target,(target > opacity ? fadeInSpeed : fadeOutSpeed) * dt);
+            if (target == 0f && opacity == 0f && riskLines == 0f && vignetteOpacity == 0f && rainOpacity == 0f) return;
+            opacity = Mathf.MoveTowards(opacity, target, (target > opacity ? fadeInSpeed : fadeOutSpeed) * dt);
             if (opacity <= .001f) opacity = 0f;
-            runtimeMaterial.SetFloat(OpacityId,opacity);
-            image.enabled = opacity > .001f; // No fullscreen draw/overdraw when inactive.
-            if (!image.enabled) return;
-            UpdateOrigin();
-            // A UI Mask can provide a stencil-material copy; synchronize dynamic values.
-            Material rendered = image.materialForRendering;
-            if (rendered != runtimeMaterial)
-            {
-                rendered.SetFloat(OpacityId,opacity);
-                rendered.SetVector(CenterId,runtimeMaterial.GetVector(CenterId));
-                rendered.SetFloat(AspectId,runtimeMaterial.GetFloat(AspectId));
-            }
+            ApplyOverlay();
         }
 
         private void UpdateOrigin()

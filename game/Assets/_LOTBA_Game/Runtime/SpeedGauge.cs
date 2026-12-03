@@ -11,11 +11,19 @@ namespace Lotba.Game
         [SerializeField] private float minimumNeedleAngle = 180f;
         [SerializeField] private float maximumNeedleAngle;
 
-        private const float OverloadKmh = 100f;
+        internal const float OverloadKmh = 100f;
         private const float ArcadeSpeedScale = 1.5f;
         private Color normalLabelColor;
         private Color normalUnitsColor;
         private bool colorsInitialized;
+
+        internal static float DisplayedKmh(float speed, float purchasedSpeed)
+        {
+            // Compress simulated pace while showing the full bonus from each purchase.
+            speed = Mathf.Max(0f, speed);
+            float upgrade = Mathf.Min(speed, Mathf.Max(0f, purchasedSpeed));
+            return (speed - upgrade) * ArcadeSpeedScale + upgrade * 3.6f;
+        }
 
         public void SetSpeed(float speed, float purchasedSpeed, float elapsed,
             LotbaBrandSettings brand, bool animate)
@@ -28,10 +36,7 @@ namespace Lotba.Game
                 colorsInitialized = true;
             }
 
-            // Compress the simulated pace for the HUD while showing the full bonus from each purchase.
-            speed = Mathf.Max(0f, speed);
-            float upgrade = Mathf.Min(speed, Mathf.Max(0f, purchasedSpeed));
-            float kmh = (speed - upgrade) * ArcadeSpeedScale + upgrade * 3.6f;
+            float kmh = DisplayedKmh(speed, purchasedSpeed);
             bool overloaded = kmh > OverloadKmh;
             speedLabel.SetText("{0:0}", kmh);
             speedLabel.color = overloaded ? brand.Red : normalLabelColor;

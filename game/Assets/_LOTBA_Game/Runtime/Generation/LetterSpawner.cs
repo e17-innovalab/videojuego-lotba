@@ -79,10 +79,7 @@ namespace Lotba.Game
                 }
 
                 // Registrar reserva de despeje de 12 metros para que ningún obstáculo caiga cerca de la letra
-                scheduler.RegisterLetterReservation(nextLetterDistance, LetterClearance);
-
-                // Materializar la letra en ese carril exacto
-                scheduler.RequestLetterPlacement(nextLetterDistance, lane);
+                scheduler.PlaceLetterWithReservation(nextLetterDistance, lane, LetterClearance);
 
                 float jitter = 1f + ((float)random.NextDouble() * 2f - 1f) * intervalVariation;
                 nextLetterDistance += letterInterval * jitter;
