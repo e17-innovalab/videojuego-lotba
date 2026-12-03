@@ -3,10 +3,15 @@ const { rateLimit } = require('express-rate-limit');
 const { createSessionsRouter } = require('./routes/sessions');
 const { createLocalSessionStore } = require('./storage/localSessionStore');
 const { createBearerAuthMiddleware } = require('./middleware/requireBearerToken');
+const { createConcurrencyLimiter } = require('./middleware/limitConcurrentRequests');
 const {
   DEFAULT_RATE_LIMIT_WINDOW_MS,
   DEFAULT_RATE_LIMIT_MAX,
-  DEFAULT_TRUST_PROXY_HOPS
+  DEFAULT_TRUST_PROXY_HOPS,
+  DEFAULT_MAX_PAYLOAD_BYTES,
+  DEFAULT_MAX_CONCURRENT_INGESTIONS,
+  DEFAULT_CONCURRENCY_RETRY_AFTER_SECONDS,
+  parsePayloadLimitBytes
 } = require('./config/runtimeConfig');
 
 function createApp(options = {}) {
@@ -23,6 +28,13 @@ function createApp(options = {}) {
   const rateLimitWindowMs = options.rateLimitWindowMs ?? DEFAULT_RATE_LIMIT_WINDOW_MS;
   const rateLimitMax = options.rateLimitMax ?? DEFAULT_RATE_LIMIT_MAX;
   const trustProxyHops = options.trustProxyHops ?? DEFAULT_TRUST_PROXY_HOPS;
+  const maxPayloadBytes =
+    options.maxPayloadBytes !== undefined
+      ? parsePayloadLimitBytes(options.maxPayloadBytes, DEFAULT_MAX_PAYLOAD_BYTES, 'maxPayloadBytes')
+      : parsePayloadLimitBytes(options.maxPayloadLimit, DEFAULT_MAX_PAYLOAD_BYTES, 'maxPayloadLimit');
+  const maxConcurrentIngestions = options.maxConcurrentIngestions ?? DEFAULT_MAX_CONCURRENT_INGESTIONS;
+  const concurrencyRetryAfterSeconds =
+    options.concurrencyRetryAfterSeconds ?? DEFAULT_CONCURRENCY_RETRY_AFTER_SECONDS;
 
   const app = express();
   app.disable('x-powered-by');
@@ -52,11 +64,25 @@ function createApp(options = {}) {
     }
   });
 
+  const concurrencyLimiter = createConcurrencyLimiter({
+    maxConcurrent: maxConcurrentIngestions,
+    retryAfterSeconds: concurrencyRetryAfterSeconds
+  });
+  app.locals.getActiveIngestions = concurrencyLimiter.getActiveCount;
+  app.locals.maxPayloadBytes = maxPayloadBytes;
+
+  // Strict middleware order:
+  //   1. IP rate limiting (429)
+  //   2. Bearer authentication (401)
+  //   3. Concurrency semaphore (503 + Retry-After, max 2 in-flight, no buffering/queuing)
+  //   4. JSON body parser up to maxPayloadBytes (default 10 MiB; 413 on overflow)
+  //   5. Session validator + idempotent persistence
   const sessionsMiddlewares = [sessionsRateLimiter];
   if (apiToken) {
     sessionsMiddlewares.push(createBearerAuthMiddleware(apiToken));
   }
-  sessionsMiddlewares.push(express.json({ limit: '2mb' }));
+  sessionsMiddlewares.push(concurrencyLimiter);
+  sessionsMiddlewares.push(express.json({ limit: maxPayloadBytes }));
 
   app.use('/api/v1/sessions', ...sessionsMiddlewares, createSessionsRouter(sessionStore));
 
@@ -67,6 +93,10 @@ function createApp(options = {}) {
         error: 'invalid_json',
         details: ['Malformed JSON body']
       });
+    }
+
+    if (err && (err.type === 'request.aborted' || err.code === 'ECONNABORTED')) {
+      return;
     }
 
     if (err && (err.type === 'entity.too.large' || err.status === 413)) {

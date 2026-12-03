@@ -19,23 +19,28 @@ function createBearerAuthMiddleware(expectedToken) {
 
   const expectedDigest = sha256Digest(expectedToken.trim());
 
+  function rejectUnauthorized(req, res) {
+    res.set('WWW-Authenticate', 'Bearer realm="lotba-telemetry"');
+    if (Number(req.headers['content-length']) > 0) {
+      res.set('Connection', 'close');
+    }
+    return res.status(401).json({ error: 'unauthorized' });
+  }
+
   return function requireBearerToken(req, res, next) {
     const rawHeader = req.get('authorization');
     if (typeof rawHeader !== 'string') {
-      res.set('WWW-Authenticate', 'Bearer realm="lotba-telemetry"');
-      return res.status(401).json({ error: 'unauthorized' });
+      return rejectUnauthorized(req, res);
     }
 
     const match = BEARER_HEADER_PATTERN.exec(rawHeader.trim());
     if (!match) {
-      res.set('WWW-Authenticate', 'Bearer realm="lotba-telemetry"');
-      return res.status(401).json({ error: 'unauthorized' });
+      return rejectUnauthorized(req, res);
     }
 
     const providedDigest = sha256Digest(match[1]);
     if (!crypto.timingSafeEqual(providedDigest, expectedDigest)) {
-      res.set('WWW-Authenticate', 'Bearer realm="lotba-telemetry"');
-      return res.status(401).json({ error: 'unauthorized' });
+      return rejectUnauthorized(req, res);
     }
 
     return next();

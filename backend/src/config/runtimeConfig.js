@@ -2,6 +2,13 @@ const DEFAULT_PORT = 3000;
 const DEFAULT_RATE_LIMIT_WINDOW_MS = 60_000;
 const DEFAULT_RATE_LIMIT_MAX = 60;
 const DEFAULT_TRUST_PROXY_HOPS = 1;
+const DEFAULT_MAX_PAYLOAD_BYTES = 10 * 1024 * 1024; // 10 MiB (10,485,760 bytes)
+const DEFAULT_MAX_PAYLOAD_LIMIT = '10mb';
+const MAX_ALLOWED_PAYLOAD_BYTES = 50 * 1024 * 1024; // 50 MiB upper safety cap
+const DEFAULT_MAX_CONCURRENT_INGESTIONS = 2;
+const DEFAULT_CONCURRENCY_RETRY_AFTER_SECONDS = 15;
+
+const PAYLOAD_LIMIT_PATTERN = /^(\d+(?:\.\d+)?)\s*(b|kb|kib|mb|mib)?$/i;
 
 function parsePositiveInt(rawValue, fallback, varName) {
   if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
@@ -23,6 +30,43 @@ function parseNonNegativeInt(rawValue, fallback, varName) {
     throw new Error(`${varName} must be a non-negative integer.`);
   }
   return parsed;
+}
+
+/**
+ * Resolves MAX_PAYLOAD_LIMIT into an exact positive byte count (binary KiB/MiB base,
+ * matching Express body-parser 'bytes' conventions: '10mb' === '10mib' === 10,485,760).
+ */
+function parsePayloadLimitBytes(rawValue, fallbackBytes = DEFAULT_MAX_PAYLOAD_BYTES, varName = 'MAX_PAYLOAD_LIMIT') {
+  if (rawValue === undefined || rawValue === null || String(rawValue).trim() === '') {
+    return fallbackBytes;
+  }
+  if (typeof rawValue === 'number') {
+    if (!Number.isInteger(rawValue) || rawValue <= 0 || rawValue > MAX_ALLOWED_PAYLOAD_BYTES) {
+      throw new Error(`${varName} must be between 1 byte and 50 MiB.`);
+    }
+    return rawValue;
+  }
+
+  const trimmed = String(rawValue).trim();
+  const match = PAYLOAD_LIMIT_PATTERN.exec(trimmed);
+  if (!match) {
+    throw new Error(`${varName} has invalid format "${trimmed}". Use bytes or units like "10mb" / "10mib".`);
+  }
+
+  const amount = Number(match[1]);
+  const unit = (match[2] || 'b').toLowerCase();
+  const multiplier =
+    unit === 'mb' || unit === 'mib'
+      ? 1024 * 1024
+      : unit === 'kb' || unit === 'kib'
+        ? 1024
+        : 1;
+
+  const bytes = Math.floor(amount * multiplier);
+  if (!Number.isFinite(bytes) || bytes <= 0 || bytes > MAX_ALLOWED_PAYLOAD_BYTES) {
+    throw new Error(`${varName} must be between 1 byte and 50 MiB.`);
+  }
+  return bytes;
 }
 
 /**
@@ -90,6 +134,21 @@ function resolveRuntimeConfig(env = process.env) {
     DEFAULT_TRUST_PROXY_HOPS,
     'TRUST_PROXY_HOPS'
   );
+  const maxPayloadBytes = parsePayloadLimitBytes(
+    env.MAX_PAYLOAD_LIMIT,
+    DEFAULT_MAX_PAYLOAD_BYTES,
+    'MAX_PAYLOAD_LIMIT'
+  );
+  const maxConcurrentIngestions = parsePositiveInt(
+    env.MAX_CONCURRENT_INGESTIONS,
+    DEFAULT_MAX_CONCURRENT_INGESTIONS,
+    'MAX_CONCURRENT_INGESTIONS'
+  );
+  const concurrencyRetryAfterSeconds = parsePositiveInt(
+    env.CONCURRENCY_RETRY_AFTER_SECONDS,
+    DEFAULT_CONCURRENCY_RETRY_AFTER_SECONDS,
+    'CONCURRENCY_RETRY_AFTER_SECONDS'
+  );
 
   return {
     isCloudDeployment,
@@ -102,7 +161,10 @@ function resolveRuntimeConfig(env = process.env) {
     allowUnauthenticated: !hasApiToken && allowUnauthenticatedLocal,
     rateLimitWindowMs,
     rateLimitMax,
-    trustProxyHops
+    trustProxyHops,
+    maxPayloadBytes,
+    maxConcurrentIngestions,
+    concurrencyRetryAfterSeconds
   };
 }
 
@@ -111,5 +173,10 @@ module.exports = {
   DEFAULT_RATE_LIMIT_WINDOW_MS,
   DEFAULT_RATE_LIMIT_MAX,
   DEFAULT_TRUST_PROXY_HOPS,
+  DEFAULT_MAX_PAYLOAD_BYTES,
+  DEFAULT_MAX_PAYLOAD_LIMIT,
+  DEFAULT_MAX_CONCURRENT_INGESTIONS,
+  DEFAULT_CONCURRENCY_RETRY_AFTER_SECONDS,
+  parsePayloadLimitBytes,
   resolveRuntimeConfig
 };

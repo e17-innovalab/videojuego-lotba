@@ -34,7 +34,10 @@ const app = createApp({
   allowUnauthenticated: config.allowUnauthenticated,
   rateLimitWindowMs: config.rateLimitWindowMs,
   rateLimitMax: config.rateLimitMax,
-  trustProxyHops: config.trustProxyHops
+  trustProxyHops: config.trustProxyHops,
+  maxPayloadBytes: config.maxPayloadBytes,
+  maxConcurrentIngestions: config.maxConcurrentIngestions,
+  concurrencyRetryAfterSeconds: config.concurrencyRetryAfterSeconds
 });
 
 app.listen(config.port, config.host, () => {

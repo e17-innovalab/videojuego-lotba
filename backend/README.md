@@ -49,7 +49,8 @@ Recibe un `SessionReport` en JSON, valida autenticación y estructura, y lo pers
 
 - **Autenticación:** encabezado `Authorization: Bearer <TELEMETRY_API_TOKEN>` obligatorio (comparación en tiempo constante mediante `SHA-256` + `crypto.timingSafeEqual`).
 - **Rate limiting:** por defecto `60` solicitudes por minuto por IP (`RATE_LIMIT_MAX=60`, `RATE_LIMIT_WINDOW_MS=60000`), detrás de `TRUST_PROXY_HOPS=1`.
-- **Límite de tamaño:** `2 MB`
+- **Concurrencia máxima en vuelo:** por defecto `2` ingestas simultáneas (`MAX_CONCURRENT_INGESTIONS=2`), evaluada después de Bearer auth y **antes** de `express.json` para evitar acumulación de cuerpos grandes en RAM.
+- **Límite de tamaño:** `10 MiB` (`10.485.760` bytes, configurable con `MAX_PAYLOAD_LIMIT=10mb`)
 - **Idempotencia:** por `metadata.runId`
 
 Respuestas:
@@ -61,9 +62,10 @@ Respuestas:
 | `400 Bad Request` | `invalid_payload` | Payload inválido (`{ "error": "invalid_payload", "details": [...] }`) |
 | `400 Bad Request` | `invalid_json` | JSON malformado (`{ "error": "invalid_json", "details": [...] }`) |
 | `401 Unauthorized` | `unauthorized` | Token Bearer ausente o inválido (`{ "error": "unauthorized" }`) |
-| `413 Payload Too Large` | `payload_too_large` | El cuerpo supera los 2 MB (`{ "error": "payload_too_large" }`) |
+| `413 Payload Too Large` | `payload_too_large` | El cuerpo supera `MAX_PAYLOAD_LIMIT` (`10 MiB` por defecto) (`{ "error": "payload_too_large" }`) |
 | `429 Too Many Requests` | `rate_limit_exceeded` | Límite por IP superado (`{ "error": "rate_limit_exceeded", "retryAfterSeconds": N }` + header `Retry-After`) |
 | `500 Internal Server Error` | `internal_server_error` | Error inesperado (`{ "error": "internal_server_error" }`) |
+| `503 Service Unavailable` | `server_busy` | Semáforo de concurrencia saturado (`{ "error": "server_busy", "retryAfterSeconds": N }` + header `Retry-After`) |
 
 ## 4. Variables de entorno y modos de almacenamiento
 
@@ -76,6 +78,9 @@ Copiá `backend/.env.example` a `backend/.env` para desarrollo local (nunca subi
 | `SUPABASE_URL` | Sí | — | URL del proyecto Supabase (p. ej. `lotba-dev`). |
 | `SUPABASE_SECRET_KEY` | Sí | — | Clave `service_role` server-side de Supabase. **Nunca incluir en Unity ni en Git.** |
 | `TELEMETRY_API_TOKEN` | Sí | — | Token secreto compartido para `Authorization: Bearer <TOKEN>` en `POST /api/v1/sessions`. |
+| `MAX_PAYLOAD_LIMIT` | No | `10mb` (`10 MiB`) | Tamaño máximo del cuerpo JSON en `POST /api/v1/sessions` (bytes o `kb`/`mb`/`mib`). |
+| `MAX_CONCURRENT_INGESTIONS` | No | `2` | Máximo de ingestas concurrentes antes de responder `HTTP 503` + `Retry-After`. |
+| `CONCURRENCY_RETRY_AFTER_SECONDS` | No | `15` | Segundos informados en `Retry-After` ante respuesta `503 server_busy`. |
 | `RATE_LIMIT_WINDOW_MS` | No | `60000` | Ventana de rate limiting en milisegundos (`1 min`). |
 | `RATE_LIMIT_MAX` | No | `60` | Máximo de `POST /api/v1/sessions` por IP dentro de cada ventana. |
 | `TRUST_PROXY_HOPS` | No | `1` | Saltos de proxy confiables (`1` para el balanceador de Render, evitando spoofing de `X-Forwarded-For`). |

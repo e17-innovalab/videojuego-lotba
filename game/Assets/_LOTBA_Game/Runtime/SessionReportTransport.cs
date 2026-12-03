@@ -20,7 +20,11 @@ namespace Lotba.Game
         private const string EndpointPreference = "Lotba.Telemetry.BaseUrl";
         private const string TokenPreference = "Lotba.Telemetry.ApiToken";
         public const string SessionsRoute = "/api/v1/sessions";
-        public const int MaximumPayloadBytes = 2 * 1024 * 1024;
+        public const int MaximumPayloadBytes = 10 * 1024 * 1024;
+        public const int MaximumRawReportFileBytes = 25 * 1024 * 1024;
+        public const int SessionsPostTimeoutSeconds = 60;
+        private const string LegacyOversizedErrorPrefix = "Reporte supera 2 MB";
+        private const string CurrentOversizedError = "Reporte supera 10 MiB; no se enviará automáticamente.";
         public const float RetryCooldownSeconds = 45f;
         public const float MaxRetryCooldownSeconds = 300f;
         public const float OnlineRetryIntervalSeconds = 15f;
@@ -116,6 +120,7 @@ namespace Lotba.Game
                     {
                         var record = Store.Read(path);
                         TryBindOrphanReport(path, record);
+                        TryRecoverPriorSizeRejection(path, record);
                         if (!HasNetworkConnectivity()) continue;
                         foreach (var delivery in record.deliveries)
                             if (delivery.status == "pending") Enqueue(path, delivery.destination);
@@ -125,6 +130,57 @@ namespace Lotba.Game
             }
             catch (Exception ex) { Notify("No se pudo leer la cola: " + ex.Message); }
         }
+
+        private void TryRecoverPriorSizeRejection(string path, SessionDeliveryRecord record)
+        {
+            if (record == null || record.deliveries == null || record.deliveries.Count == 0) return;
+            bool hasCandidate = false;
+            foreach (var delivery in record.deliveries)
+            {
+                if (IsRecoverableSizeRejection(delivery)) { hasCandidate = true; break; }
+            }
+            if (!hasCandidate || !File.Exists(path)) return;
+
+            int compactedLength = -1;
+            try
+            {
+                var info = new FileInfo(path);
+                if (info.Length <= MaximumRawReportFileBytes)
+                    compactedLength = CountCompactedJsonBytes(File.ReadAllBytes(path));
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[Telemetry] " + ex.Message);
+                return;
+            }
+
+            bool fitsNewLimit = compactedLength > 0 && compactedLength <= MaximumPayloadBytes;
+            bool updated = false;
+            foreach (var delivery in record.deliveries)
+            {
+                if (!IsRecoverableSizeRejection(delivery)) continue;
+                if (fitsNewLimit)
+                {
+                    delivery.status = "pending";
+                    delivery.lastError = "";
+                    updated = true;
+                }
+                else if (delivery.lastError.StartsWith(LegacyOversizedErrorPrefix, StringComparison.Ordinal))
+                {
+                    delivery.lastError = CurrentOversizedError;
+                    updated = true;
+                }
+            }
+            if (updated) Store.Write(path, record);
+        }
+
+        private static bool IsRecoverableSizeRejection(SessionDelivery delivery) =>
+            delivery != null &&
+            delivery.status == "rejected" &&
+            string.IsNullOrEmpty(delivery.deliveredAtUtc) &&
+            !string.IsNullOrEmpty(delivery.lastError) &&
+            (delivery.lastError.StartsWith(LegacyOversizedErrorPrefix, StringComparison.Ordinal) ||
+             (delivery.lastError.StartsWith("HTTP 413:", StringComparison.Ordinal) && delivery.attempts <= 1));
 
         public void RetryPendingIfReady()
         {
@@ -437,13 +493,18 @@ namespace Lotba.Game
             byte[] payload = null;
             try
             {
-                payload = File.ReadAllBytes(path);
-                if (payload.Length > MaximumPayloadBytes) throw new IOException("Reporte supera 2 MB; no se enviará automáticamente.");
-                var report = JsonUtility.FromJson<SessionReport>(Encoding.UTF8.GetString(payload));
+                var info = new FileInfo(path);
+                if (!info.Exists) throw new FileNotFoundException("No se encontró el archivo de la partida.", path);
+                if (info.Length > MaximumRawReportFileBytes) throw new IOException(CurrentOversizedError);
+                byte[] rawBytes = File.ReadAllBytes(path);
+                byte[] compacted = CompactJsonUtf8(rawBytes);
+                if (compacted.Length > MaximumPayloadBytes) throw new IOException(CurrentOversizedError);
+                var report = JsonUtility.FromJson<SessionReport>(Encoding.UTF8.GetString(compacted));
                 if (report?.metadata?.runId != record.runId || report?.summary == null || report?.events == null)
                     throw new IOException("Reporte incompleto o runId inconsistente.");
                 if (!TryNormalize(delivery.destination, out _, out string error) || string.IsNullOrEmpty(delivery.destination))
                     throw new IOException(error ?? "Destino vacío.");
+                payload = compacted;
                 delivery.attempts++;
                 // Persist before network; a killed APK safely retries the same payload.
                 Store.Write(path, record);
@@ -463,7 +524,7 @@ namespace Lotba.Game
                 request.SetRequestHeader("Content-Type", "application/json");
                 if (HasApiToken)
                     request.SetRequestHeader("Authorization", "Bearer " + ApiToken);
-                request.timeout = 20;
+                request.timeout = SessionsPostTimeoutSeconds;
                 // Keep redirects disabled for POST security (avoids body drop or cross-host leakage).
                 // Production DefaultBaseUrl must point to the canonical non-redirecting HTTPS origin.
                 request.redirectLimit = 0;
@@ -519,9 +580,77 @@ namespace Lotba.Game
                       ? $" · Destino en pausa ({remainingCooldown} s) o hasta recuperar conexión." : ""));
         }
 
+        /// <summary>
+        /// Strips insignificant RFC 8259 whitespace outside JSON string literals in-memory
+        /// without modifying the file on disk, altering field order, adding default fields,
+        /// or changing string/number values across any historical schemaVersion.
+        /// </summary>
+        public static byte[] CompactJsonUtf8(byte[] utf8Json)
+        {
+            if (utf8Json == null || utf8Json.Length == 0) return Array.Empty<byte>();
+            int compactedLength = CountCompactedJsonBytes(utf8Json);
+            if (compactedLength == utf8Json.Length && !HasUtf8Bom(utf8Json))
+                return utf8Json;
+
+            byte[] output = new byte[compactedLength];
+            int start = HasUtf8Bom(utf8Json) ? 3 : 0;
+            int writeIndex = 0;
+            bool inString = false;
+            bool escaped = false;
+            for (int i = start; i < utf8Json.Length; i++)
+            {
+                byte b = utf8Json[i];
+                if (inString)
+                {
+                    output[writeIndex++] = b;
+                    if (escaped) escaped = false;
+                    else if (b == (byte)'\\') escaped = true;
+                    else if (b == (byte)'"') inString = false;
+                }
+                else if (!IsJsonWhitespace(b))
+                {
+                    output[writeIndex++] = b;
+                    if (b == (byte)'"') inString = true;
+                }
+            }
+            return output;
+        }
+
+        public static int CountCompactedJsonBytes(byte[] utf8Json)
+        {
+            if (utf8Json == null || utf8Json.Length == 0) return 0;
+            int start = HasUtf8Bom(utf8Json) ? 3 : 0;
+            int count = 0;
+            bool inString = false;
+            bool escaped = false;
+            for (int i = start; i < utf8Json.Length; i++)
+            {
+                byte b = utf8Json[i];
+                if (inString)
+                {
+                    count++;
+                    if (escaped) escaped = false;
+                    else if (b == (byte)'\\') escaped = true;
+                    else if (b == (byte)'"') inString = false;
+                }
+                else if (!IsJsonWhitespace(b))
+                {
+                    count++;
+                    if (b == (byte)'"') inString = true;
+                }
+            }
+            return count;
+        }
+
+        private static bool HasUtf8Bom(byte[] bytes) =>
+            bytes != null && bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF;
+
+        private static bool IsJsonWhitespace(byte b) =>
+            b == (byte)' ' || b == (byte)'\t' || b == (byte)'\r' || b == (byte)'\n';
+
         public static float ResolveRetryCooldownSeconds(long responseCode, string retryAfterHeader)
         {
-            if (responseCode == 429 && !string.IsNullOrWhiteSpace(retryAfterHeader) &&
+            if ((responseCode == 429 || responseCode == 503) && !string.IsNullOrWhiteSpace(retryAfterHeader) &&
                 int.TryParse(retryAfterHeader.Trim(), out int retryAfterSeconds) && retryAfterSeconds > 0)
             {
                 return Mathf.Clamp(retryAfterSeconds, RetryCooldownSeconds, MaxRetryCooldownSeconds);
