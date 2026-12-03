@@ -1,5 +1,8 @@
 # Frená a Tiempo · LOTBA
 
+<img width="1859" height="846" alt="Logo app" src="https://github.com/user-attachments/assets/a03a2110-172b-4c57-9354-6077b158dbd3" />
+
+
 **Nombre provisional:** Frená a Tiempo. Se utiliza en el proyecto hasta que el equipo y LOTBA definan el nombre final. Vincula el recorrido en bicicleta con la decisión de detenerse, central en la experiencia educativa.
 
 Videojuego educativo en desarrollo para **Lotería de la Ciudad de Buenos Aires (LOTBA)**, realizado por un equipo de estudiantes en el marco de **innova.lab**, vinculado a la Agencia de Habilidades para el Futuro.
