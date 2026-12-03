@@ -517,13 +517,13 @@ test('POST /api/v1/sessions stores valid SessionReport once and deduplicates ret
   });
 });
 
-test('POST /api/v1/sessions rejects payloads larger than 2mb with 413', async () => {
+test('POST /api/v1/sessions rejects payloads larger than 10 MiB with 413', async () => {
   await withServer(async ({ baseUrl }) => {
     const oversizedReport = makeValidReport('oversized_run_001');
     oversizedReport.events.push({
       sequence: 3,
       type: 'oversized_test',
-      detail: 'x'.repeat(2 * 1024 * 1024 + 1024),
+      detail: 'x'.repeat(10 * 1024 * 1024 + 1024),
       timeSeconds: 2.5
     });
 

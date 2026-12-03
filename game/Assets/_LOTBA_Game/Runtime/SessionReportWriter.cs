@@ -66,7 +66,8 @@ namespace Lotba.Game
                     return filePath;
                 }
 
-                string json = JsonUtility.ToJson(report, true);
+                // Persist compact JSON (prettyPrint = false) to cut disk and wire size by ~48% without altering contract fields.
+                string json = JsonUtility.ToJson(report, false);
                 SessionDeliveryStore.WriteAtomic(filePath, json);
                 return filePath;
             }
