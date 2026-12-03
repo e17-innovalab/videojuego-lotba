@@ -20,6 +20,8 @@ namespace Lotba.Game
         [Tooltip("Number of 12 m modules. Zero means infinite and is allowed only in the final section.")]
         [SerializeField, Min(0)] private int moduleCount;
         [SerializeField] private bool transition;
+        [SerializeField, TextArea] private string markerMessage;
+        public string MarkerMessage => markerMessage;
         [Tooltip("Visual turn when approaching this transition section.")]
         [SerializeField] private TransitionTurn transitionTurn;
         [Tooltip("Section whose length defines the backdrop exit interval.")]
@@ -74,12 +76,12 @@ namespace Lotba.Game
         private float SpeedBonusAt(float distance, out float spacingBonus)
         {
             spacingBonus = 0f;
-            int index = SectionAt(distance, out float start);
-            if (index != sections.Length - 1) return 0f;
+            int index = SectionAt(distance, out _);
+            if (index < FinalZoneStartSection) return 0f;
             float span = finalSectionAccelerationDistance;
-            if (sections[index].ModuleCount > 0)
-                span = Mathf.Min(span, sections[index].ModuleCount * RoadStandard.ModuleLength);
-            float metres = Mathf.Max(0f, distance - start);
+            if (CourseLength > 0f)
+                span = Mathf.Min(span, CourseLength - FinalZoneStartDistance);
+            float metres = Mathf.Max(0f, distance - FinalZoneStartDistance);
             // Obstacle spacing keeps the standard ramp even when race speed continues to build.
             spacingBonus = finalSectionSpeedBonus * Mathf.Clamp01(metres / Mathf.Max(1f, span));
             return finalSectionSpeedGainPerMetre > 0f ? metres * finalSectionSpeedGainPerMetre : spacingBonus;
@@ -91,6 +93,20 @@ namespace Lotba.Game
         public int LastLetterFinalSectionModule => lastLetterFinalSectionModule;
         [SerializeField, Min(0), Tooltip("Finish marker in modules from the start of the final section. Zero uses the route length.")]
         private int finalSectionFinishModule;
+        [SerializeField, Min(0), Tooltip("Number of sections before the last one that share its speed and finish distance origin.")]
+        private int finalZoneLeadInSections;
+
+        internal int FinalZoneStartSection => Mathf.Max(0, sections.Length - 1 - finalZoneLeadInSections);
+        internal float FinalZoneStartDistance
+        {
+            get
+            {
+                float start = 0f;
+                for (int i = 0; i < FinalZoneStartSection; i++)
+                    start += sections[i].ModuleCount * RoadStandard.ModuleLength;
+                return start;
+            }
+        }
 
         public float FinishDistance
         {
@@ -98,10 +114,7 @@ namespace Lotba.Game
             {
                 if (finalSectionFinishModule == 0 || sections == null || sections.Length == 0)
                     return CourseLength;
-                float start = 0f;
-                for (int i = 0; i < sections.Length - 1; i++)
-                    start += sections[i].ModuleCount * RoadStandard.ModuleLength;
-                float finish = start + finalSectionFinishModule * RoadStandard.ModuleLength;
+                float finish = FinalZoneStartDistance + finalSectionFinishModule * RoadStandard.ModuleLength;
                 return CourseLength > 0f ? Mathf.Min(finish, CourseLength) : finish;
             }
         }
@@ -168,7 +181,11 @@ namespace Lotba.Game
 
             var route = Instantiate(this);
             route.hideFlags = HideFlags.DontSave;
-            route.sections = new[] { finalSection.CopyWithoutLetters() };
+            int start = FinalZoneStartSection;
+            route.sections = new RouteSection[sections.Length - start];
+            for (int i = 0; i < route.sections.Length; i++)
+                route.sections[i] = sections[start + i].CopyWithoutLetters();
+            route.finalZoneLeadInSections = route.sections.Length - 1;
             return route;
         }
 
@@ -253,6 +270,9 @@ namespace Lotba.Game
         {
             float distance = Mathf.Max(0, moduleIndex) * RoadStandard.ModuleLength;
             int section = SectionAt(distance, out float start);
+            if (finalZoneLeadInSections > 0 && section >= FinalZoneStartSection &&
+                sections[section].Map == sections[FinalZoneStartSection].Map)
+                start = FinalZoneStartDistance;
             int local = moduleIndex - Mathf.RoundToInt(start / RoadStandard.ModuleLength);
             return sections[section].Map.ModuleAt(local);
         }

@@ -10,6 +10,7 @@ GameObject:
   m_Component:
   - component: {fileID: 4163858423510480474}
   - component: {fileID: 5023856171381164432}
+  - component: {fileID: 706506561882108430}
   m_Layer: 0
   m_Name: Mensaje LOTBA
   m_TagString: Untagged
@@ -51,6 +52,30 @@ CanvasGroup:
   m_Interactable: 1
   m_BlocksRaycasts: 0
   m_IgnoreParentGroups: 0
+--- !u!114 &706506561882108430
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 395717140533075778}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 73235c0983f1e0143b54283d6641682c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Lotba.Game::Lotba.Game.EndingReflectionMessages
+  finish: "<color=#8EEF29>Llegaste a la meta.  </color>\n\n\xBFQu\xE9 ganaste y qu\xE9
+    qued\xF3 en el camino?\n\nEn el juego pod\xE9s volver a empezar. En la vida real,
+    tus decisiones tambi\xE9n pueden afectar a quienes te rodean.\n\n<color=#8EEF29>Saber
+    cu\xE1ndo parar tambi\xE9n es ganar.</color>"
+  brake: "<color=#8EEF29>Elegiste frenar.</color>\n\n\xBFQu\xE9 te ayud\xF3 a tomar
+    esa decisi\xF3n?\n\nEn las apuestas, las ganas de ganar o recuperar lo perdido
+    pueden empujarte a seguir.\n\n<color=#8EEF29>Tambi\xE9n pod\xE9s frenar y hablarlo.</color>"
+  collisions: "<color=#8EEF29>La carrera se detuvo tras varios choques seguidos.</color>\n\n
+    \xBFEn qu\xE9 momento sentiste que ya no ten\xEDas el control?\n\n\xBFQu\xE9
+    se\xF1al te habr\xEDa ayudado a frenar antes?"
+  fallback: "<color=#8EEF29>La partida termin\xF3.</color>\n\nSi volvieras a ese
+    \xFAltimo tramo, \xBFqu\xE9 har\xEDas distinto?"
 --- !u!1 &5117514243985635399
 GameObject:
   m_ObjectHideFlags: 0
@@ -86,11 +111,11 @@ RectTransform:
   - {fileID: 3341189540013359532}
   m_Father: {fileID: 4163858423510480474}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 0}
-  m_AnchorMax: {x: 0.5, y: 0}
-  m_AnchoredPosition: {x: 0, y: 70}
-  m_SizeDelta: {x: 320, y: 80}
-  m_Pivot: {x: 0.5, y: 0}
+  m_AnchorMin: {x: 0.22, y: 0.07}
+  m_AnchorMax: {x: 0.78, y: 0.16}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7536088803004271683
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -280,9 +305,9 @@ MonoBehaviour:
   m_fontSize: 40
   m_fontSizeBase: 40
   m_fontWeight: 400
-  m_enableAutoSizing: 0
+  m_enableAutoSizing: 1
   m_fontSizeMin: 14
-  m_fontSizeMax: 23
+  m_fontSizeMax: 40
   m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512
@@ -354,11 +379,11 @@ RectTransform:
   m_Children: []
   m_Father: {fileID: 4163858423510480474}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0.5, y: 1}
-  m_AnchorMax: {x: 0.5, y: 1}
-  m_AnchoredPosition: {x: 0, y: -70}
-  m_SizeDelta: {x: 300, y: 150}
-  m_Pivot: {x: 0.5, y: 1}
+  m_AnchorMin: {x: 0.17, y: 0.78}
+  m_AnchorMax: {x: 0.83, y: 0.95}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &6451999062123730676
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -408,7 +433,6 @@ GameObject:
   - component: {fileID: 164636767474729313}
   - component: {fileID: 7561205385231266144}
   - component: {fileID: 7004548101828425197}
-  - component: {fileID: 4246481340191360578}
   m_Layer: 0
   m_Name: Image-reflexion
   m_TagString: Untagged
@@ -431,10 +455,10 @@ RectTransform:
   - {fileID: 2411887809570774011}
   m_Father: {fileID: 5752426416168265759}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
+  m_AnchorMin: {x: 0.5, y: 0.5}
+  m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_SizeDelta: {x: 380.97998, y: 83.91}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &7561205385231266144
 CanvasRenderer:
@@ -465,7 +489,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_Sprite: {fileID: 21300000, guid: f9a91e099955fff49b56c3b52647abf7, type: 3}
-  m_Type: 0
+  m_Type: 1
   m_PreserveAspect: 0
   m_FillCenter: 1
   m_FillMethod: 4
@@ -473,21 +497,7 @@ MonoBehaviour:
   m_FillClockwise: 1
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
-  m_PixelsPerUnitMultiplier: 1
---- !u!114 &4246481340191360578
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 6207821521958547641}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 86710e43de46f6f4bac7c8e50813a599, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.AspectRatioFitter
-  m_AspectMode: 3
-  m_AspectRatio: 1
+  m_PixelsPerUnitMultiplier: 5
 --- !u!1 &6709643955636338840
 GameObject:
   m_ObjectHideFlags: 0
@@ -497,6 +507,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 5752426416168265759}
+  - component: {fileID: 2931764370954714625}
   m_Layer: 0
   m_Name: "\xC1rea de reflexi\xF3n"
   m_TagString: Untagged
@@ -519,11 +530,27 @@ RectTransform:
   - {fileID: 164636767474729313}
   m_Father: {fileID: 4163858423510480474}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 1, y: 1}
+  m_AnchorMin: {x: 0.07, y: 0.2}
+  m_AnchorMax: {x: 0.93, y: 0.75}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -100, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &2931764370954714625
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6709643955636338840}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 32f7a19694cc1bf49bfd44ded627830d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Lotba.Game::Lotba.Game.ReflectionFrameLayout
+  frame: {fileID: 164636767474729313}
+  message: {fileID: 5266553163568509840}
+  maximumWidth: 600
+  padding: {x: 24, y: 24}
 --- !u!1 &7516725956061650857
 GameObject:
   m_ObjectHideFlags: 0
@@ -559,7 +586,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 1, y: 1}
   m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: -60, y: -20}
+  m_SizeDelta: {x: -48, y: -48}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!222 &794117648948709933
 CanvasRenderer:
@@ -589,8 +616,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "En las apuestas, las ganas de ganar o recuperar lo perdido pueden empujarte
-    a seguir.\n<color=#8EEF29>Tambi\xE9n pod\xE9s frenar y hablarlo.</color>"
+  m_text: "texto de reflexi\xF3n"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 82ca6665cd188ed448581ad7273d4090, type: 2}
   m_sharedMaterial: {fileID: 1376847794955761614, guid: 82ca6665cd188ed448581ad7273d4090, type: 2}
@@ -620,9 +646,9 @@ MonoBehaviour:
   m_fontSize: 33
   m_fontSizeBase: 33
   m_fontWeight: 400
-  m_enableAutoSizing: 0
-  m_fontSizeMin: 18
-  m_fontSizeMax: 31
+  m_enableAutoSizing: 1
+  m_fontSizeMin: 16
+  m_fontSizeMax: 33
   m_fontStyle: 0
   m_HorizontalAlignment: 2
   m_VerticalAlignment: 512

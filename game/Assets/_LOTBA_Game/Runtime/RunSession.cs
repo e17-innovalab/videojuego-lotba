@@ -78,13 +78,15 @@ namespace Lotba.Game
         public int Lane { get; private set; } = 1;
         private readonly float finishDistance;
         private readonly float finalSectionStart;
+        private readonly float finishProgressStart;
+        public float FinalZoneDecisionProgress { get; } = -1f;
         public float FinalSectionDrivingSeconds { get; private set; }
-        public bool HasFinishProgress => finishDistance > finalSectionStart && Distance >= finalSectionStart;
+        public bool HasFinishProgress => finishDistance > finishProgressStart && Distance >= finishProgressStart;
         private float CourseProgress => telemetryRoute != null && telemetryRoute.CourseLength > 0f
             ? Distance / telemetryRoute.CourseLength
             : 0f;
         public float FinishProgress => HasFinishProgress
-            ? (Distance - finalSectionStart) / (finishDistance - finalSectionStart)
+            ? (Distance - finishProgressStart) / (finishDistance - finishProgressStart)
             : 0f;
         public bool IsProtected => Elapsed < protectedUntil;
         public float ProtectionProgress => IsProtected
@@ -104,7 +106,17 @@ namespace Lotba.Game
             InitializeTransitions();
             finishDistance = telemetryRoute?.FinishDistance ?? 0f;
             if (telemetryRoute?.Sections?.Length > 0)
+            {
                 telemetryRoute.SectionAt(float.MaxValue, out finalSectionStart);
+                finishProgressStart = telemetryRoute.FinalZoneStartDistance;
+                foreach (var transition in transitions)
+                {
+                    if (transition.Section < telemetryRoute.FinalZoneStartSection ||
+                        transition.Stop <= finishProgressStart || transition.Stop >= finishDistance) continue;
+                    FinalZoneDecisionProgress = (transition.Stop - finishProgressStart) / (finishDistance - finishProgressStart);
+                    break;
+                }
+            }
             Speed = PeakSpeed = settings.InitialSpeed;
         }
 #if UNITY_EDITOR
@@ -115,7 +127,7 @@ namespace Lotba.Game
             if (State != RunState.Ready) return;
             var approach = new RunSession(settings, fullRoute) { IsEditorPlaytest = true };
             approach.Start();
-            int finalSection = fullRoute.Sections.Length - 1;
+            int finalSection = fullRoute.FinalZoneStartSection;
             while (approach.State == RunState.Running &&
                 fullRoute.SectionAt(approach.Distance, out _) < finalSection)
             {

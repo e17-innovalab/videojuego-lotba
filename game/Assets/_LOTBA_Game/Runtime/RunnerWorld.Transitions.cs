@@ -61,7 +61,11 @@ namespace Lotba.Game
                 else
                 {
                     Transform marker = Instantiate(gatePrefab, transform, false);
-                    marker.GetComponent<ChoiceMarkerView>()?.SetWelcomeZone(section.Map.DisplayName);
+                    var markerView = marker.GetComponent<ChoiceMarkerView>();
+                    if (string.IsNullOrWhiteSpace(section.MarkerMessage))
+                        markerView?.SetWelcomeZone(section.Map.DisplayName);
+                    else
+                        markerView?.SetMidpointLabel(section.MarkerMessage);
                     marker.gameObject.SetActive(false);
                     sectionMarkers.Add((marker, transitionStart ?? sectionStart));
                     transitionStart = null;

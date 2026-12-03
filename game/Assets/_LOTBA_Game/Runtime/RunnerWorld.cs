@@ -182,11 +182,13 @@ namespace Lotba.Game
         private readonly RiskCameraPulse riskCameraPulse = new RiskCameraPulse();
         private float riskCameraTarget;
         private float laneChromaticStarted = float.NegativeInfinity;
-        private float riskRiderRoll;
         public RiskFeedbackSettings RiskFeedback => riskFeedback;
         public float RiskIntensity => riskCameraTarget;
         private RunSession cameraSession;
         private bool cameraReducedMotion, cameraBoostEnabled;
+        private float nearMissCameraStarted = float.NegativeInfinity;
+        private float nearMissCameraSide;
+        private float cameraFovOffset;
         private const float GemSpinDegreesPerSecond = 120f;
         private bool pickupEffectsEnabled = true;
         private bool gemGlowEnabled;
@@ -793,9 +795,9 @@ namespace Lotba.Game
             laneChromaticStarted = float.NegativeInfinity;
             chromaticAberration?.SetShift(0f);
             riskCameraPulse.Reset();
+            nearMissCameraStarted = float.NegativeInfinity;
             cameraSession = null;
             curtainSession = null;
-            ClearRiskRiderRoll();
             worldCamera.transform.SetLocalPositionAndRotation(cameraOrigin, cameraRotation);
             if (gemFlash != null) gemFlash.enabled = false;
 #if UNITY_EDITOR
@@ -898,6 +900,8 @@ namespace Lotba.Game
                 }
                 else if (!item.ObstacleHit && TryObstacleContact(item, previousZ, step, out float fraction))
                     crossings.Add(new Crossing(item, fraction));
+                else if (!item.ObstacleHit && item.Kind == ItemKind.Obstacle && !reducedMotion)
+                    ConsiderNearMissCamera(item, previousZ, step);
             }
             crossings.Sort(CrossingOrder);
             foreach (Crossing crossing in crossings)
@@ -938,6 +942,7 @@ namespace Lotba.Game
                         Hide(item);
                     }
                     if (session.IsProtected) continue;
+                    nearMissCameraStarted = float.NegativeInfinity;
                     item.ImpactTime = session.Elapsed;
                     bool duringBoost = session.BoostActive;
                     int previousGemsLost = session.GemsLost;
@@ -1098,17 +1103,29 @@ namespace Lotba.Game
                 laneChromaticStarted = Time.unscaledTime;
         }
 
-        public void SetRiskCameraTarget(float displayedKmh, bool active, float distance)
+        public void SetRiskCameraTarget(float displayedKmh, bool active, float distance,
+            float endingFadeStep = 0f, bool holdIntensity = false)
         {
             float fullIntensityKmh = Mathf.Max(SpeedGauge.OverloadKmh + 1f, riskFeedback.fullIntensityKmh);
             float intensity = riskFeedback.previewIntensity && Application.isEditor
                 ? riskFeedback.intensityOverride
                 : Mathf.InverseLerp(SpeedGauge.OverloadKmh, fullIntensityKmh, displayedKmh);
-            riskCameraTarget = active ? intensity : 0f;
+            if (endingFadeStep > 0f)
+                riskCameraTarget = Mathf.MoveTowards(riskCameraTarget, 0f, endingFadeStep);
+            else if (!holdIntensity)
+                riskCameraTarget = active ? intensity : 0f;
+            if (endingFadeStep > 0f && worldCamera != null)
+                SetFieldOfView(Mathf.MoveTowards(referenceFieldOfView, 60f, 12f * endingFadeStep),
+                    Mathf.MoveTowards(cameraFovOffset, 0f, 8f * endingFadeStep));
+            float blur = !cameraReducedMotion && riskFeedback.peripheralBlur
+                ? riskCameraTarget * riskFeedback.peripheralBlurPixels : 0f;
+            float warp = !cameraReducedMotion && riskFeedback.peripheralWarp
+                ? riskCameraTarget * riskFeedback.peripheralWarpStrength : 0f;
             if (!riskFeedback.chromaticAberration || cameraReducedMotion || riskCameraTarget <= 0f)
             {
                 laneChromaticStarted = float.NegativeInfinity;
-                chromaticAberration?.SetShift(0f);
+                chromaticAberration?.SetShift(0f, blur, riskFeedback.peripheralClearRadius,
+                    warp, riskFeedback.peripheralWarpClearRadius);
                 return;
             }
 
@@ -1130,26 +1147,18 @@ namespace Lotba.Game
                 }
             }
 
-            chromaticAberration?.SetShift(riskCameraTarget * shift);
+            chromaticAberration?.SetShift(riskCameraTarget * shift, blur, riskFeedback.peripheralClearRadius,
+                warp, riskFeedback.peripheralWarpClearRadius);
         }
 
-        private void ClearRiskRiderRoll()
+        private float RiskSteeringWobble(bool reducedMotion)
         {
-            if (riskRiderRoll == 0f) return;
-            riderVisual.localRotation *= Quaternion.AngleAxis(-riskRiderRoll, Vector3.forward);
-            riskRiderRoll = 0f;
-        }
-
-        private void UpdateRiskRiderRoll()
-        {
-            ClearRiskRiderRoll();
-            if (riderVisual == null || cameraReducedMotion || !riskFeedback.riderWobble || riskCameraTarget <= 0f)
-                return;
+            if (reducedMotion || cameraReducedMotion || !riskFeedback.riderWobble || riskCameraTarget <= 0f)
+                return 0f;
 
             float phase = Time.unscaledTime * riskFeedback.riderWobbleHz * 2f * Mathf.PI;
-            riskRiderRoll = Mathf.Sin(phase + .25f * Mathf.Sin(phase * .53f))
+            return Mathf.Sin(phase + .25f * Mathf.Sin(phase * .53f))
                 * riskFeedback.riderWobbleDegrees * riskCameraTarget;
-            riderVisual.localRotation *= Quaternion.AngleAxis(riskRiderRoll, Vector3.forward);
         }
 
         private void UpdateCameraPresentation(float dt)
@@ -1163,7 +1172,11 @@ namespace Lotba.Game
             cameraPresentation.BoostBlendRate = settings.BoostCameraBlendRate;
             cameraPresentation.BoostFieldOfView = settings.BoostCameraFieldOfView;
             float pace = cameraSession.Speed - cameraSession.BoostSpeedBonus;
-            cameraPresentation.Step(worldCamera.transform.localPosition, cameraOrigin, rider.localPosition.x,
+            float nearMissAge = (Time.unscaledTime - nearMissCameraStarted) / .28f;
+            float pull = !cameraReducedMotion && riskFeedback.nearMissCameraPull && nearMissAge < 1f
+                ? Mathf.Sin(Mathf.PI * Mathf.Clamp01(nearMissAge)) * nearMissCameraSide * riskFeedback.nearMissPullMetres
+                : 0f;
+            cameraPresentation.Step(worldCamera.transform.localPosition, cameraOrigin + Vector3.right * pull, rider.localPosition.x,
                 courseFallSpeed > 0f ? rider.localPosition.y : courseJumpBase, referenceFieldOfView,
                 Mathf.InverseLerp(settings.InitialSpeed, settings.CruiseSpeed, pace), cameraReducedMotion,
                 cameraBoostEnabled, cameraSession.BoostActive && !cameraSession.OfferPending, dt,
@@ -1174,7 +1187,9 @@ namespace Lotba.Game
                     * 2f * riskFeedback.swayDegrees * riskCameraTarget
                 : 0f;
             worldCamera.transform.localRotation = cameraRotation * Quaternion.Euler(0f, 0f, sway);
-            SetFieldOfView(fov, riskCameraPulse.Step(cameraReducedMotion ? 0f : riskCameraTarget, dt, riskFeedback));
+            float intensity = cameraReducedMotion ? 0f : riskCameraTarget;
+            SetFieldOfView(fov, riskCameraPulse.Step(intensity, dt, riskFeedback) -
+                riskFeedback.overloadFramingDegrees * Mathf.SmoothStep(0f, 1f, intensity));
         }
 
         public void ClearImpactBlink()
@@ -1616,6 +1631,23 @@ namespace Lotba.Game
                 Mathf.Max(first, second) >= gemHeight - verticalMargin;
         }
 
+        private void ConsiderNearMissCamera(TrackItem item, float previousZ, TrackContact step)
+        {
+            if (!riskFeedback.nearMissCameraPull || Time.unscaledTime - nearMissCameraStarted < .32f) return;
+            var obstacle = item.Definition;
+            float rearEdge = -obstacle.Length * .5f - obstacle.ContactPadding;
+            float currentZ = item.View.localPosition.z;
+            if (previousZ < rearEdge || currentZ >= rearEdge) return;
+
+            float fraction = Mathf.InverseLerp(previousZ, currentZ, rearEdge);
+            if (step.HeightAt(fraction) > obstacle.CollisionHeight) return;
+            float side = item.LaneX - step.XAt(fraction);
+            float clearance = Mathf.Abs(side) - (obstacle.Width * .5f + ObstacleLateralPadding);
+            if (clearance < 0f || clearance > .32f) return;
+            nearMissCameraStarted = Time.unscaledTime;
+            nearMissCameraSide = Mathf.Sign(side);
+        }
+
         private static bool TryObstacleContact(TrackItem item, float previousZ, TrackContact step, out float fraction)
         {
             fraction = 0f;
@@ -1666,13 +1698,8 @@ namespace Lotba.Game
             bool cameraAndParticles, bool progressiveBrake)
         {
             brakeEffects?.StopHold();
-            ClearRiskRiderRoll();
             worldCamera.transform.localRotation = cameraRotation;
-            SetFieldOfView(referenceFieldOfView);
-            riskCameraTarget = 0f;
             laneChromaticStarted = float.NegativeInfinity;
-            chromaticAberration?.SetShift(0f);
-            riskCameraPulse.Reset();
             cameraSession = null;
             impactPresentation.ResetImpactReaction();
             if (recoveryCurtain != null) recoveryCurtain.Clear();
@@ -1844,9 +1871,8 @@ namespace Lotba.Game
             Quaternion turning = Quaternion.AngleAxis(yaw, Vector3.up) * Quaternion.AngleAxis(roll, Vector3.forward);
             Quaternion flight = Quaternion.AngleAxis(pitch, Vector3.right);
             float frameDamping = lane < 1f ? 1f - Mathf.Exp(-60f * dt) : damping;
-            ClearRiskRiderRoll();
             Quaternion rotation = Quaternion.Slerp(riderVisual.localRotation, turning * flight, frameDamping);
-            Quaternion steering = Quaternion.AngleAxis(22f * bank, Vector3.up);
+            Quaternion steering = Quaternion.AngleAxis(22f * bank + RiskSteeringWobble(reducedMotion), Vector3.up);
             steeringPivot.localRotation = Quaternion.Slerp(steeringPivot.localRotation, steering, frameDamping);
             float compression = Mathf.Max(landing, preload);
             Vector3 scale = new Vector3(1f + .06f * compression,
@@ -2126,7 +2152,6 @@ namespace Lotba.Game
             UpdateProgressiveBrakePresentation();
             UpdateCameraPresentation(Mathf.Min(Time.unscaledDeltaTime, .15f));
             UpdateBrakeSlide();
-            UpdateRiskRiderRoll();
             UpdateRecoveryCurtainPresentation();
             UpdateDepthBend();
             if (refreshDepthBend)
@@ -2191,6 +2216,7 @@ namespace Lotba.Game
         private void SetFieldOfView(float reference, float offset = 0f)
         {
             referenceFieldOfView = reference;
+            cameraFovOffset = offset;
             float scale = Mathf.Max(1, (9f / 16f) / Mathf.Max(.1f, worldCamera.aspect));
             worldCamera.fieldOfView = 2 * Mathf.Atan(Mathf.Tan((reference + offset) * Mathf.Deg2Rad * .5f) * scale) * Mathf.Rad2Deg;
         }

@@ -67,6 +67,7 @@ namespace Lotba.Game
         public void SetRiskOverlay(float vignette, float lines, float radius, float rain) => boostSpeedLines?.SetRiskOverlay(vignette, lines, radius, rain);
         public void SetSpeedLinesOrigin(Vector2 screenPosition) => boostSpeedLines?.SetScreenOrigin(screenPosition);
         [SerializeField] private RectTransform milestoneBar, milestoneFill, milestoneRider;
+        private MilestoneFlagView milestoneFlag;
         private Vector2 milestoneFillEnd, milestoneRiderMin, milestoneRiderMax;
         [SerializeField] private UnityEngine.UI.Button turboButton;
         [SerializeField] private UnityEngine.UI.Image turboFill;
@@ -102,6 +103,7 @@ namespace Lotba.Game
             soundOnMin = soundSwitchKnob.anchorMin;
             soundOnMax = soundSwitchKnob.anchorMax;
             milestoneFillEnd = milestoneFill.anchorMax;
+            milestoneFlag = milestoneBar.GetComponentInChildren<MilestoneFlagView>(true);
             milestoneRiderMin = milestoneRider.anchorMin;
             milestoneRiderMax = milestoneRider.anchorMax;
             scoreRestScale = score.rectTransform.localScale;
@@ -162,7 +164,6 @@ namespace Lotba.Game
             ReadablePanelWidth.Wrap(wordBanner);
             ReadablePanelWidth.Wrap(pausePanel != null ? pausePanel.transform as RectTransform : null);
             ReadablePanelWidth.Wrap(resultPanel != null ? resultPanel.transform as RectTransform : null);
-            ReadablePanelWidth.Wrap(endingMessage != null ? endingMessage.transform as RectTransform : null);
             ReadablePanelWidth.Wrap(settingsPanel != null ? settingsPanel.transform.Find("Marco") as RectTransform : null);
             ReadablePanelWidth.Wrap(rankingCard);
             if (developmentOverlay != null)
@@ -183,7 +184,8 @@ namespace Lotba.Game
                 endingStarted = Time.unscaledTime;
                 endingContinuedAt = float.PositiveInfinity;
                 endingBackground.gameObject.SetActive(true);
-                endingReflection.text = EndingReflection(session);
+                if (endingMessage.TryGetComponent<EndingReflectionMessages>(out var messages))
+                    endingReflection.text = messages.Select(ending, session.EndedByCollisionOverload);
                 endingReflection.maxVisibleCharacters = 0;
                 endingReflection.ForceMeshUpdate();
                 endingReflectionCharacters = endingReflection.textInfo.characterCount;
@@ -219,19 +221,6 @@ namespace Lotba.Game
             endingResults.interactable = endingResults.blocksRaycasts = reveal >= 1f;
             resultPanel.SetActive(resultsAge >= 0f && !TelemetryOpen && !RankingOpen);
         }
-
-        private static string EndingReflection(RunSession session) => session.Ending switch
-        {
-            RunEnding.Brake => "Elegiste frenar. ¿Qué te ayudó a tomar esa decisión?\n\n" +
-                "Cuando algo te empuja a seguir, hacer una pausa también es una forma de decidir.",
-            RunEnding.RouteComplete => "Llegaste a la meta. ¿Qué ganaste y qué quedó en el camino?\n\n" +
-                "En el juego podés volver a empezar. En la vida real, tus decisiones también pueden afectar a quienes te rodean.\n\n" +
-                "Saber cuándo parar también es ganar.",
-            RunEnding.Overload when session.EndedByCollisionOverload =>
-                "La carrera se detuvo tras varios choques seguidos. ¿En qué momento sentiste que ya no tenías el control?\n\n" +
-                "¿Qué señal te habría ayudado a frenar antes?",
-            _ => "La partida terminó. Si volvieras a ese último tramo, ¿qué harías distinto?"
-        };
 
         private void ContinueEnding()
         {
@@ -411,6 +400,7 @@ namespace Lotba.Game
             {
                 speedOffer.gameObject.SetActive(false); // Replaced by the authored transition prefab.
                 bool showFinish = session.HasFinishProgress;
+                if (milestoneFlag != null) milestoneFlag.Render(showFinish, session.FinalZoneDecisionProgress);
                 milestoneBar.gameObject.SetActive(active && (showFinish || session.HasDecisionProgress) &&
                     !session.RecoveryForkActive && !session.RecoveryActive);
                 float progress = Mathf.Lerp(milestoneFill.anchorMin.y, milestoneFillEnd.y,

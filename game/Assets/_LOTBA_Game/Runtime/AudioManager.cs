@@ -9,17 +9,25 @@ namespace Lotba.Game
     {
         private AudioSource source;
         private AudioSource musicSource, interfaceSource, brakeSource, rainSource, ringingSource;
-        private AudioDistortionFilter musicDistortion;
+        private AudioLowPassFilter musicLowPass;
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("riskWindLoop")]
         private AudioClip riskRainLoop;
         [SerializeField] private AudioClip riskRingingLoop;
         private float raceAudioGain = 1f;
-        private float MusicVolume => backgroundMusicVolume * MusicLevel * raceAudioGain;
-        private float RaceEffectsVolume => effectsSourceVolume * EffectsLevel * raceAudioGain;
+        private float endingGain = 1f;
+        private const float RiskMusicMinimumGain = 0.1f;
+        private float MusicVolume => backgroundMusicVolume * MusicLevel * Mathf.Max(RiskMusicMinimumGain, raceAudioGain) * endingGain;
+        private float RaceEffectsVolume => effectsSourceVolume * EffectsLevel * raceAudioGain * endingGain;
         private static readonly ProfilerMarker StartMusicMarker = new ProfilerMarker("Lotba.Audio.StartMusic");
         [Header("Background music")]
         [SerializeField] private AudioClip backgroundMusic;
         [SerializeField, Range(0f, 1f)] private float backgroundMusicVolume = .35f;
+        [Header("Deformación de música")]
+        [SerializeField] private bool filtroDeAgudos = true;
+        [SerializeField, Range(300f, 22000f)] private float frecuenciaFinalHz = 22000f;
+        [SerializeField, Range(0f, 12f)] private float oscilacionDeTonoPorcentaje = 12f;
+        [SerializeField, Range(.1f, 4f)] private float velocidadDeOscilacionHz = 3f;
+        [SerializeField, Range(0f, 12f)] private float caidaDeTonoPorcentaje = 3f;
         [Header("UI sounds")]
         [SerializeField] private AudioClip uiClick, brakeButton, boostButton;
         [SerializeField, UnityEngine.Serialization.FormerlySerializedAs("developmentPanelOpened")]
@@ -83,8 +91,8 @@ namespace Lotba.Game
             musicChannel.transform.SetParent(transform, false);
             musicSource = CreateAuxiliarySource(musicChannel);
             musicSource.loop = true;
-            musicDistortion = musicChannel.AddComponent<AudioDistortionFilter>();
-            musicDistortion.enabled = false;
+            musicLowPass = musicChannel.AddComponent<AudioLowPassFilter>();
+            musicLowPass.enabled = false;
             interfaceSource = CreateAuxiliarySource();
             brakeSource = CreateAuxiliarySource();
             for (int i = 0; i < airborneSources.Length; i++)
@@ -172,18 +180,22 @@ namespace Lotba.Game
                 raceAudioGain = gain;
                 ApplyRaceAudioGain();
             }
-            if (musicDistortion != null)
+            if (musicLowPass != null)
             {
-                float drive = progress * Mathf.Clamp01(distortion);
-                musicDistortion.enabled = drive > .001f && gain > .001f;
-                if (musicDistortion.enabled) musicDistortion.distortionLevel = drive;
+                float amount = endingGain > 0f ? Mathf.Clamp01(distortion) : 0f;
+                musicLowPass.enabled = filtroDeAgudos && amount > .001f && frecuenciaFinalHz < 22000f;
+                if (musicLowPass.enabled)
+                    musicLowPass.cutoffFrequency = 22000f * Mathf.Pow(frecuenciaFinalHz / 22000f, amount);
+                float phase = Time.unscaledTime * 2f * Mathf.PI * velocidadDeOscilacionHz;
+                float wave = .76f * Mathf.Sin(phase) + .24f * Mathf.Sin(phase * 2.92f);
+                musicSource.pitch = 1f + amount * .01f * (oscilacionDeTonoPorcentaje * wave - caidaDeTonoPorcentaje);
             }
             SetRiskLoop(ref ringingSource, riskRingingLoop, progress * Mathf.Clamp(ringingVolume, 0f, .5f));
         }
 
         private void SetRiskLoop(ref AudioSource loop, AudioClip clip, float volume)
         {
-            float level = Muted ? 0f : Mathf.Clamp01(volume) * EffectsLevel;
+            float level = Muted ? 0f : Mathf.Clamp01(volume) * EffectsLevel * endingGain;
             if (level <= 0f || clip == null)
             {
                 if (loop != null && loop.isPlaying) loop.Stop();
@@ -290,11 +302,20 @@ namespace Lotba.Game
 
         public void EndRun(bool playBrake, bool preserveBrakePress = false)
         {
-            StopSources(preserveBrakePress);
-            musicSource.Stop();
-            musicSource.clip = null;
+            if (!preserveBrakePress) StopBrakePress();
             interfaceSource.Stop();
             if (playBrake) PlayInterface(brakeButton, brakeButtonVolume);
+        }
+
+        public void SetEndingGain(float gain)
+        {
+            if (endingGain == gain) return;
+            endingGain = gain;
+            ApplyRaceAudioGain();
+            if (gain > 0f) return;
+            StopSources(true);
+            musicSource.Stop();
+            musicSource.clip = null;
         }
         public void PlayBoostButton() => PlayInterface(boostButton, boostButtonVolume);
 
@@ -314,7 +335,9 @@ namespace Lotba.Game
 
         public void Stop()
         {
+            endingGain = 1f;
             StopSources(false);
+            ApplyRaceAudioGain();
         }
 
         private void StopSources(bool preserveBrakePress)

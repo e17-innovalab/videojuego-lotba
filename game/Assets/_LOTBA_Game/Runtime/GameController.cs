@@ -22,6 +22,10 @@ namespace Lotba.Game
         private JourneySession journeySession;
         private float nextReportSaveAttempt;
         private bool startRequested, brakeRequested, jumpRequested, pauseRequested, menuRequested, sessionReportSaved;
+        private const float EndingEffectsFadeSeconds = .65f;
+        private float endingEffectsElapsed, hearingIntensity, musicDistortion;
+        private float musicOverloadStart = -1f;
+        private bool raining;
         private bool overloadRequested;
         private int laneRequested;
         private bool? speedChoiceRequested;
@@ -286,28 +290,48 @@ namespace Lotba.Game
                 sessionReportSaved = reportPath != null;
                 if (sessionReportSaved) reportTransport.TrackSaved(reportPath);
             }
-            world.SetRiskCameraTarget(SpeedGauge.DisplayedKmh(session.Speed, session.PurchasedSpeed),
+            bool ending = session.State == RunState.Finished;
+            float fadeStep = ending ? Time.unscaledDeltaTime / EndingEffectsFadeSeconds : 0f;
+            if (ending) endingEffectsElapsed += Time.unscaledDeltaTime;
+            float endingGain = 1f - Mathf.SmoothStep(0f, 1f, endingEffectsElapsed / EndingEffectsFadeSeconds);
+            audioFeedback.SetEndingGain(endingGain);
+            float displayedKmh = SpeedGauge.DisplayedKmh(session.Speed, session.PurchasedSpeed);
+            bool holdCameraIntensity = Application.isFocused &&
+                (session.State == RunState.Paused ||
+                 session.State == RunState.Running && (session.OfferPending || session.RecoveryForkActive || hud.SettingsOpen));
+            world.SetRiskCameraTarget(displayedKmh,
                 session.State == RunState.Running && !session.OfferPending && !hud.SettingsOpen && Application.isFocused,
-                session.Distance);
+                session.Distance, fadeStep, holdCameraIntensity);
             RiskFeedbackSettings risk = world.RiskFeedback;
             float intensity = world.RiskIntensity;
-            bool raining = session.State == RunState.Running && !hud.SettingsOpen &&
-                Application.isFocused && world.HasRainAt(session.Distance);
+            if (!ending)
+                raining = session.State == RunState.Running && !hud.SettingsOpen &&
+                    Application.isFocused && world.HasRainAt(session.Distance);
             hud.SetRiskOverlay(risk.vignette ? risk.vignetteOpacity * intensity : 0f,
                 risk.speedLines ? risk.speedLineOpacity * intensity : 0f, risk.vignetteRadius,
-                raining && risk.rainVisual ? risk.rainOpacity : 0f);
+                raining && risk.rainVisual ? risk.rainOpacity * endingGain : 0f);
             float finishDistance = world.Route.FinishDistance;
-            float hearingIntensity = 0f;
-            if (risk.hearingFade && session.State == RunState.Running && Application.isFocused && finishDistance > 0f)
+            if (!ending)
             {
                 float end = Mathf.Clamp(risk.hearingFadeComplete, .01f, 1f);
                 float start = Mathf.Clamp(risk.hearingFadeStart, 0f, end - .01f);
-                float progress = session.Distance / finishDistance;
-                hearingIntensity = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, progress));
+                bool active = session.State == RunState.Running && Application.isFocused && finishDistance > 0f;
+                float progress = active ? session.Distance / finishDistance : 0f;
+                hearingIntensity = risk.hearingFade
+                    ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(start, end, progress)) : 0f;
+                if (session.State == RunState.Running && !session.OfferPending &&
+                    musicOverloadStart < 0f && displayedKmh >= SpeedGauge.OverloadKmh)
+                    musicOverloadStart = session.Distance;
+                musicDistortion = risk.distortMusic && musicOverloadStart >= 0f && finishDistance > musicOverloadStart
+                    ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(musicOverloadStart, finishDistance, session.Distance))
+                    : 0f;
+            }
+            else if (session.Ending == RunEnding.RouteComplete && risk.distortMusic && musicOverloadStart >= 0f)
+            {
+                musicDistortion = 1f;
             }
 
-            audioFeedback.SetRiskHearing(hearingIntensity, risk.raceAudioReduction, risk.ringingVolume,
-                risk.distortMusic ? risk.musicDistortion : 0f);
+            audioFeedback.SetRiskHearing(hearingIntensity, risk.raceAudioReduction, risk.ringingVolume, musicDistortion);
             audioFeedback.SetRiskRain(raining && risk.rainSound ? risk.rainVolume : 0f);
             world.RenderRecoveryCurtain(session);
             world.RenderRecoveryFork(session);
@@ -327,6 +351,9 @@ namespace Lotba.Game
         private void ResetRun(bool start)
         {
             hud.ClearBrakeHold();
+            endingEffectsElapsed = hearingIntensity = musicDistortion = 0f;
+            musicOverloadStart = -1f;
+            raining = false;
             sessionReportSaved = false;
             nextReportSaveAttempt = 0f;
             previousRecoveryOutcome = null;

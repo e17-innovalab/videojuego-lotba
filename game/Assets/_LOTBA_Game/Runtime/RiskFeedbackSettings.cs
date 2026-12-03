@@ -8,6 +8,9 @@ namespace Lotba.Game
         public bool cameraPulse = true;
         [Min(SpeedGauge.OverloadKmh + 1f)] public float fullIntensityKmh = 110f;
         [Range(0f, 6f)] public float maximumFovOffset = 2f;
+        [Range(0f, 6f)] public float overloadFramingDegrees = 4f;
+        public bool nearMissCameraPull = true;
+        [Range(0f, .35f)] public float nearMissPullMetres = .22f;
         public AnimationCurve heartbeat = new AnimationCurve(
             new Keyframe(0f, 0f), new Keyframe(.12f, 1f), new Keyframe(.25f, 0f),
             new Keyframe(.36f, .55f), new Keyframe(.52f, 0f), new Keyframe(1f, 0f));
@@ -23,6 +26,14 @@ namespace Lotba.Game
         [Range(0f, 1.25f), Tooltip("Clear radius from screen center. Smaller values bring the vignette inward.")]
         public float vignetteRadius = .58f;
         public bool speedLines = true;
+        public bool peripheralBlur = true;
+        [Range(0f, 24f)] public float peripheralBlurPixels = 9f;
+        [Range(.2f, .95f)] public float peripheralClearRadius = .7f;
+        public bool peripheralWarp = true;
+        [Range(0f, .12f), Tooltip("Curvatura máxima en los bordes durante la sobrecarga.")]
+        public float peripheralWarpStrength = .04f;
+        [Range(.2f, .95f), Tooltip("Radio central que conserva su forma original.")]
+        public float peripheralWarpClearRadius = .65f;
         [Range(0f, 1f)] public float speedLineOpacity = 1f;
         public bool cameraSway = true;
         [Range(0f, 9f)] public float swayDegrees = 3f;
