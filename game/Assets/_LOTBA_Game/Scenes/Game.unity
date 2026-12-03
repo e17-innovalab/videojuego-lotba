@@ -135,6 +135,7 @@ GameObject:
   - component: {fileID: 265114054}
   - component: {fileID: 265114052}
   - component: {fileID: 265114053}
+  - component: {fileID: 265114055}
   m_Layer: 0
   m_Name: City chase camera
   m_TagString: MainCamera
@@ -216,6 +217,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &265114055
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 265114051}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2547865043194a3495f4caca212cafb6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Lotba.Game::Lotba.Game.ChromaticAberrationEffect
+  effectShader: {fileID: 4800000, guid: b063a9cc07f24c0d8ee993e6284a93c5, type: 3}
 --- !u!4 &281282856 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 3510510245575380045, guid: 07328805d42d251468fd98d296001eda, type: 3}
@@ -1471,6 +1485,7 @@ MonoBehaviour:
   - {fileID: 1124116508}
   roadStream: {fileID: 1708434622}
   worldCamera: {fileID: 265114052}
+  chromaticAberration: {fileID: 265114055}
   gemPrefab: {fileID: 2372746718442866254, guid: 6a5717118b1d8ab4783b577989af8f05, type: 3}
   riderShadow: {fileID: 425062163}
   wordCollectionEnabled: 1
@@ -1483,6 +1498,101 @@ MonoBehaviour:
   letterHoverHeight: 0.18
   letterHoverCycle: 2.8
   letterTilt: 6
+  riskFeedback:
+    cameraPulse: 1
+    fullIntensityKmh: 110
+    maximumFovOffset: 2
+    heartbeat:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.12
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.25
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.36
+        value: 0.55
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.52
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 0
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    chromaticAberration: 1
+    chromaticShiftPixels: 120
+    laneChangeChromaticPulse: 1
+    laneChangeChromaticPixels: 60.9
+    laneChangeChromaticSeconds: 0.313
+    vignette: 1
+    vignetteOpacity: 0.565
+    vignetteRadius: 0.466
+    speedLines: 1
+    speedLineOpacity: 1
+    cameraSway: 1
+    swayDegrees: 3
+    swayFrequency: 2
+    rainSound: 1
+    rainVolume: 0.08
+    rainVisual: 1
+    rainOpacity: 0.42
+    riderWobble: 1
+    riderWobbleDegrees: 3
+    riderWobbleHz: 1.65
+    hearingFade: 1
+    hearingFadeStart: 0.818
+    hearingFadeComplete: 0.956
+    distortMusic: 1
+    musicDistortion: 0.65
+    raceAudioReduction: 1
+    ringingVolume: 0.25
+    previewIntensity: 0
+    intensityOverride: 0
+    previewChromaticShift: 0
+    previewChromaticShiftPixels: 120
   normalZoneRules: {fileID: 11400000, guid: e19f5838a7296174b93e78d019f873ab, type: 2}
   recoveryZoneRules: {fileID: 11400000, guid: d864252e53b3d45418175e30d971238a, type: 2}
 --- !u!4 &1708434621
@@ -1862,6 +1972,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3866afb2c0626764288957689c6ab67b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Lotba.Game::Lotba.Game.AudioManager
+  riskRainLoop: {fileID: 8300000, guid: a0faa24d6a6ce2441bcbab687a846d86, type: 3}
+  riskRingingLoop: {fileID: 8300000, guid: 4908f07bfc1b4ef7ae8465cce9f1d612, type: 3}
   backgroundMusic: {fileID: 8300000, guid: 6768cbd9793aab248a830a5611579772, type: 3}
   backgroundMusicVolume: 0.35
   uiClick: {fileID: 8300000, guid: 498c3428b27f8b84f84169f544c0c77b, type: 3}

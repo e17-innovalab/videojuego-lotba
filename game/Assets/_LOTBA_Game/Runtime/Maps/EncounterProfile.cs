@@ -109,6 +109,15 @@ namespace Lotba.Game
         [SerializeField, Min(0), Tooltip("Choques dentro de la ventana que provocan sobrecarga. Cero desactiva el corte.")]
         private int overloadCollisionCount;
         [SerializeField, Min(1f)] private float overloadCollisionWindowSeconds = 10f;
+        [SerializeField] private bool laneChangeChromaticPulse;
+        [SerializeField] private bool rain;
+        [SerializeField, Min(0f), Tooltip("Protección tras un choque. Cero usa la duración estándar.")]
+        private float impactProtectionSeconds;
+
+        public float ImpactProtectionSeconds => impactProtectionSeconds;
+
+        public bool LaneChangeChromaticPulse => laneChangeChromaticPulse;
+        public bool Rain => rain;
 
         public int GemThreads => Mathf.Clamp(gemThreads, 1, 3);
         public float ParallelThreadChance => parallelThreadChance;

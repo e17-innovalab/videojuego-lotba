@@ -63,5 +63,8 @@ MonoBehaviour:
   gemDetourChance: 0.35
   integratedRampsOnly: 1
   pressureHalfTimeSeconds: 45
-  overloadCollisionCount: 6
-  overloadCollisionWindowSeconds: 10
+  overloadCollisionCount: 5
+  overloadCollisionWindowSeconds: 5
+  laneChangeChromaticPulse: 1
+  rain: 1
+  impactProtectionSeconds: 0.65

@@ -10,6 +10,7 @@ namespace Lotba.Game
     {
         public readonly float Distance;
         public readonly float Speed;
+        public readonly float ObstacleSpacingSpeed;
         public readonly int CurrentLane;
         public readonly int SafeLane;
         public readonly float SpawnHorizon;
@@ -47,10 +48,12 @@ namespace Lotba.Game
             float recoveryChallengeEnd = -1f,
             int pinkGemLevel = 0,
             float finalSectionDrivingSeconds = 0f,
-            float laneChangeSeconds = .2f)
+            float laneChangeSeconds = .2f,
+            float? obstacleSpacingSpeed = null)
         {
             Distance = distance;
             Speed = speed;
+            ObstacleSpacingSpeed = obstacleSpacingSpeed ?? speed;
             CurrentLane = currentLane;
             SafeLane = safeLane;
             SpawnHorizon = spawnHorizon;
@@ -73,7 +76,7 @@ namespace Lotba.Game
         public GenerationContext WithHorizon(float newHorizon) => new GenerationContext(
             Distance, Speed, CurrentLane, SafeLane, newHorizon, ActiveZone, Rules, Route,
             Profile, PinkGemsUnlocked, RecoveryActive, RecoveryZoneEnd, Seed, ObstacleIntensity, GemIntensity,
-            RecoveryChallengeEnd, PinkGemLevel, FinalSectionDrivingSeconds, LaneChangeSeconds
+            RecoveryChallengeEnd, PinkGemLevel, FinalSectionDrivingSeconds, LaneChangeSeconds, ObstacleSpacingSpeed
         );
 
         public EncounterProfile ProfileAt(float distance)

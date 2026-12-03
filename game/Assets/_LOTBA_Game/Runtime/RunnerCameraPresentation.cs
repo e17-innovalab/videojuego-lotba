@@ -29,4 +29,28 @@ namespace Lotba.Game
             referenceFov = Mathf.Lerp(currentFov, fov, 1f - Mathf.Exp(-10f * deltaTime));
         }
     }
+
+    internal sealed class RiskCameraPulse
+    {
+        private float phase;
+        private float intensity;
+
+        public void Reset()
+        {
+            phase = intensity = 0f;
+        }
+
+        public float Step(float target, float dt, RiskFeedbackSettings settings)
+        {
+            if (!settings.cameraPulse || settings.heartbeat == null || target <= 0f)
+            {
+                Reset();
+                return 0f;
+            }
+
+            intensity = Mathf.Lerp(intensity, target, 1f - Mathf.Exp(-12f * dt));
+            phase = Mathf.Repeat(phase + dt * Mathf.Lerp(80f, 110f, intensity) / 60f, 1f);
+            return -settings.maximumFovOffset * intensity * Mathf.Clamp01(settings.heartbeat.Evaluate(phase));
+        }
+    }
 }

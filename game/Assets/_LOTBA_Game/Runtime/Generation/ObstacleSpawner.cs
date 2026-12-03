@@ -89,7 +89,7 @@ namespace Lotba.Game
                 float reactionSeconds = profile != null ? profile.ObstacleReactionSecondsAt(routeProgress) : .85f;
                 if (isRecovery && profile != null)
                     reactionSeconds = Mathf.Lerp(profile.ObstacleReactionSeconds, profile.RecoveryAdvancedReactionSeconds, recoveryProgress);
-                float encounterLead = context.Speed * reactionSeconds;
+                float encounterLead = context.ObstacleSpacingSpeed * reactionSeconds;
                 bool recoveryAerialWindow = isRecovery && profile != null &&
                     profile.RecoveryAerialEncounterChance > 0f && nextObstacleDistance >= nextElevatedDistance;
 
@@ -101,7 +101,7 @@ namespace Lotba.Game
                 bool integratedRampsOnly = !isRecovery && profile != null && profile.IntegratedRampsOnly;
                 if (!isRecovery && (aerialDue || previousEncounterElevated) &&
                     profile != null && profile.RampReactionSeconds > 0f)
-                    encounterLead = context.Speed * profile.RampReactionSeconds;
+                    encounterLead = context.ObstacleSpacingSpeed * profile.RampReactionSeconds;
                 if (aerialDue && !integratedRampsOnly)
                 {
                     // Incluye rampa, buses, salto de salida y aterrizaje para no invadir letras
@@ -146,7 +146,7 @@ namespace Lotba.Game
                         ? isRecovery
                             ? profile.RecoveryAerialInterval * Mathf.Lerp(1f,
                                 profile.RecoveryAdvancedAerialIntervalMultiplier, routeProgress)
-                            : Mathf.Max(profile.VehiclePatternInterval, context.Speed * profile.VehiclePatternIntervalSecondsAt(routeProgress))
+                            : Mathf.Max(profile.VehiclePatternInterval, context.ObstacleSpacingSpeed * profile.VehiclePatternIntervalSecondsAt(routeProgress))
                         : 240f;
                     nextElevatedDistance = nextObstacleDistance + interval;
                 }
@@ -178,11 +178,11 @@ namespace Lotba.Game
             float difficulty = Mathf.Clamp01(Mathf.Max(routeProgress, sectionProgress) * 0.75f + (context.ObstacleIntensity - 1f) * 0.25f);
             if (isRecovery) difficulty = Mathf.Lerp(.72f, 1f, routeProgress);
             float speedReactionDistance = profile == null
-                ? context.Speed * .85f
+                ? context.ObstacleSpacingSpeed * .85f
                 : isRecovery
-                    ? context.Speed * Mathf.Lerp(profile.ObstacleReactionSecondsAt(routeProgress),
+                    ? context.ObstacleSpacingSpeed * Mathf.Lerp(profile.ObstacleReactionSecondsAt(routeProgress),
                         profile.RecoveryAdvancedReactionSeconds, routeProgress)
-                    : profile.GroundObstacleGapAt(context.Speed, routeProgress, metresIntoSection);
+                    : profile.GroundObstacleGapAt(context.ObstacleSpacingSpeed, routeProgress, metresIntoSection);
 
             bool followsContainerGate = !isRecovery && profile != null && profile.ContainerSequenceGapScale < 1f &&
                 FollowsContainerGate(context.Route, nextObstacleDistance);
@@ -244,7 +244,7 @@ namespace Lotba.Game
                 : context.Rules.MinimumObstacleSpacing;
             if (pressure > 0f)
             {
-                float movementMargin = context.Speed * (context.LaneChangeSeconds + .22f);
+                float movementMargin = context.ObstacleSpacingSpeed * (context.LaneChangeSeconds + .22f);
                 patternClearance = Mathf.Max(profile.ObstacleClearance,
                     Mathf.Lerp(patternClearance, Mathf.Min(patternClearance, movementMargin), pressure));
             }
@@ -297,7 +297,7 @@ namespace Lotba.Game
 
             // The opening stays in the current lane. Only the subsequent rows need a lane-change window.
             float minimumGap = Mathf.Max(TrackScheduler.GridStep,
-                context.Speed * Mathf.Lerp(.20f, .08f, pressure));
+                context.ObstacleSpacingSpeed * Mathf.Lerp(.20f, .08f, pressure));
             float gapScale = profile.ContainerSequenceGapScale * Mathf.Lerp(1f, .45f, pressure);
             float halfLength = container.Length * .5f;
             float gap = Mathf.Max(minimumGap, (nextObstacleDistance - previousEnd - halfLength) * gapScale);
@@ -307,14 +307,14 @@ namespace Lotba.Game
                 return false;
 
             float progress = ZoneProgress(context, profile, startZ);
-            float reactionDistance = profile.GroundObstacleGapAt(context.Speed, progress, startZ - sectionStart);
-            float switchDistance = context.Speed * 1.2f * (context.LaneChangeSeconds + .18f);
+            float reactionDistance = profile.GroundObstacleGapAt(context.ObstacleSpacingSpeed, progress, startZ - sectionStart);
+            float switchDistance = context.ObstacleSpacingSpeed * 1.2f * (context.LaneChangeSeconds + .18f);
             if (!TryExtendContainerGate(container, Mathf.Max(reactionDistance, switchDistance),
                 pressure, profile, context, scheduler, out float endZ))
                 return false;
 
             pendingContainerEnd = lastContainerGateEnd = endZ;
-            float movementMargin = context.Speed * (context.LaneChangeSeconds + .22f);
+            float movementMargin = context.ObstacleSpacingSpeed * (context.LaneChangeSeconds + .22f);
             float ordinaryGap = Mathf.Max(profile.ObstacleClearance,
                 Mathf.Lerp(reactionDistance, Mathf.Min(reactionDistance, movementMargin), pressure));
             nextObstacleDistance = SnapUp(endZ + ordinaryGap);
@@ -347,7 +347,7 @@ namespace Lotba.Game
             }
             int entryLane = currentSafeLane;
             int exitLane = entryLane == 1 ? (random.Next(2) == 0 ? 0 : 2) : 1;
-            float switchDistance = context.Speed * 1.2f * (context.LaneChangeSeconds + .18f);
+            float switchDistance = context.ObstacleSpacingSpeed * 1.2f * (context.LaneChangeSeconds + .18f);
             if (reuseEntryGate) reactionDistance = Mathf.Max(reactionDistance, switchDistance);
             if (profile.ContainerLabyrinthChance > 0f &&
                 random.NextDouble() < profile.ContainerLabyrinthChance * Mathf.Lerp(.65f, 1f, pressure) &&
@@ -690,7 +690,7 @@ namespace Lotba.Game
                 float approachStart = startZ;
                 if (followsGate)
                 {
-                    float approach = speed * 1.2f * (context.LaneChangeSeconds + .18f);
+                    float approach = context.ObstacleSpacingSpeed * 1.2f * (context.LaneChangeSeconds + .18f);
                     approachStart = Mathf.Max(startZ, SnapUp(lastContainerGateEnd + approach));
                 }
                 if (approachStart < GetEncounterSectionEnd(context.Route, startZ) &&
@@ -721,7 +721,7 @@ namespace Lotba.Game
 
                 float recoveryIntensity = Mathf.Max(.5f, context.Rules.ObstacleIntensity * context.ObstacleIntensity);
                 float recoveryMinimumGap = Mathf.Clamp(18f / recoveryIntensity, 12f, 24f);
-                float recoveryGap = Mathf.Ceil(Mathf.Max(recoveryMinimumGap, speed * reactionSeconds) / TrackScheduler.GridStep)
+                float recoveryGap = Mathf.Ceil(Mathf.Max(recoveryMinimumGap, context.ObstacleSpacingSpeed * reactionSeconds) / TrackScheduler.GridStep)
                     * TrackScheduler.GridStep;
                 nextObstacleDistance = patternEnd + recoveryGap;
                 return true;
@@ -735,7 +735,7 @@ namespace Lotba.Game
                     bus, speed, scheduler);
                 currentSafeLane = configuredPattern == VehiclePattern.LateralRoofLeap ? neighborLane :
                     configuredPattern == VehiclePattern.SplitLaneBusHops ? (neighborLane == 0 ? 2 : 0) : lane;
-                float configuredGap = RampExitGap(profile, routeProgress, speed, 22f);
+                float configuredGap = RampExitGap(profile, routeProgress, context.ObstacleSpacingSpeed, 22f);
                 nextObstacleDistance = patternEndZ + configuredGap;
                 return true;
             }
@@ -814,7 +814,7 @@ namespace Lotba.Game
 
             float intensity = Mathf.Max(0.5f, context.Rules.ObstacleIntensity * context.ObstacleIntensity);
             float minimumGap = Mathf.Clamp(22f / intensity, 15f, 27f);
-            float gap = RampExitGap(profile, routeProgress, speed, minimumGap);
+            float gap = RampExitGap(profile, routeProgress, context.ObstacleSpacingSpeed, minimumGap);
             nextObstacleDistance = patternEndZ + gap;
             return true;
         }
@@ -839,7 +839,7 @@ namespace Lotba.Game
 
             float speed = Mathf.Max(1f, context.Speed);
             float halfLength = container.Length * .5f;
-            float switchDistance = speed * 1.2f * (context.LaneChangeSeconds + .22f);
+            float switchDistance = context.ObstacleSpacingSpeed * 1.2f * (context.LaneChangeSeconds + .22f);
             // The blockers close both ground lanes at the top of the approach ramp.
             float gateZ = rampEndZ + halfLength;
             float firstRoofEnd = rampEndZ + bus.Length;
@@ -864,7 +864,7 @@ namespace Lotba.Game
                 float timeToGate = Mathf.Max(lateralWindow * 1.2f, fallSeconds - Mathf.Lerp(.02f, .10f, pressure));
                 landingGateZ = SnapUp(roofEnd + speed * timeToGate + halfLength);
                 endZ = Mathf.Max(endZ, landingGateZ + halfLength);
-                nextGap = Mathf.Max(TrackScheduler.GridStep, speed * (context.LaneChangeSeconds + .10f));
+                nextGap = Mathf.Max(TrackScheduler.GridStep, context.ObstacleSpacingSpeed * (context.LaneChangeSeconds + .10f));
             }
             if (endZ + nextGap >= GetEncounterSectionEnd(context.Route, startZ) ||
                 scheduler.IsObstacleSpanForbidden(startZ, endZ))

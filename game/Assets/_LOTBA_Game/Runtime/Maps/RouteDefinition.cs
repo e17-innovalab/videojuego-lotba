@@ -59,16 +59,30 @@ namespace Lotba.Game
         [SerializeField] private RouteSection[] sections;
         [SerializeField, Min(0f)] private float finalSectionSpeedBonus = 7f;
         [SerializeField, Min(1f)] private float finalSectionAccelerationDistance = 1800f;
+        [SerializeField, Min(0f), Tooltip("Aumento de velocidad (m/s) por metro recorrido. Cero usa la rampa estándar.")]
+        private float finalSectionSpeedGainPerMetre;
         public float FinalSectionSpeedBonus => finalSectionSpeedBonus;
 
-        public float SpeedBonusAt(float distance)
+        public float SpeedBonusAt(float distance) => SpeedBonusAt(distance, out _);
+
+        public float ExtraSpeedBonusAt(float distance)
         {
+            float speedBonus = SpeedBonusAt(distance, out float spacingBonus);
+            return speedBonus - spacingBonus;
+        }
+
+        private float SpeedBonusAt(float distance, out float spacingBonus)
+        {
+            spacingBonus = 0f;
             int index = SectionAt(distance, out float start);
             if (index != sections.Length - 1) return 0f;
             float span = finalSectionAccelerationDistance;
             if (sections[index].ModuleCount > 0)
                 span = Mathf.Min(span, sections[index].ModuleCount * RoadStandard.ModuleLength);
-            return finalSectionSpeedBonus * Mathf.Clamp01((distance - start) / Mathf.Max(1f, span));
+            float metres = Mathf.Max(0f, distance - start);
+            // Obstacle spacing keeps the standard ramp even when race speed continues to build.
+            spacingBonus = finalSectionSpeedBonus * Mathf.Clamp01(metres / Mathf.Max(1f, span));
+            return finalSectionSpeedGainPerMetre > 0f ? metres * finalSectionSpeedGainPerMetre : spacingBonus;
         }
         [Tooltip("Target for the last scheduled letter, in modules from the selected zone or final section.")]
         [SerializeField, Min(0)] private int lastLetterFinalSectionModule;
