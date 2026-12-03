@@ -75,6 +75,15 @@ namespace Lotba.Game
         public ResourceAmount LastCollisionLoss { get; private set; }
         public int Lane { get; private set; } = 1;
         private readonly float finishDistance;
+        private readonly float finalSectionStart;
+        public float FinalSectionDrivingSeconds { get; private set; }
+        public bool HasFinishProgress => finishDistance > finalSectionStart && Distance >= finalSectionStart;
+        private float CourseProgress => telemetryRoute != null && telemetryRoute.CourseLength > 0f
+            ? Distance / telemetryRoute.CourseLength
+            : 0f;
+        public float FinishProgress => HasFinishProgress
+            ? (Distance - finalSectionStart) / (finishDistance - finalSectionStart)
+            : 0f;
         public bool IsProtected => Elapsed < protectedUntil;
         public float ProtectionProgress => IsProtected
             ? Math.Max(0f, 1f - (protectedUntil - Elapsed) / ImpactProtectionSeconds)
@@ -92,6 +101,8 @@ namespace Lotba.Game
             RecoveryTurbo = settings.RecoveryTurbo.Capture();
             InitializeTransitions();
             finishDistance = telemetryRoute?.FinishDistance ?? 0f;
+            if (telemetryRoute?.Sections?.Length > 0)
+                telemetryRoute.SectionAt(float.MaxValue, out finalSectionStart);
             Speed = PeakSpeed = settings.InitialSpeed;
         }
 #if UNITY_EDITOR
@@ -203,6 +214,9 @@ namespace Lotba.Game
                 MovementSpeed = Math.Max(0f, (Distance - distanceBeforeStep) / Math.Max(.0001f, step));
             }
             else Distance = nextDistance;
+            if (!RecoveryActive && Distance > finalSectionStart && Distance > distanceBeforeStep)
+                FinalSectionDrivingSeconds += step * (Distance - Math.Max(finalSectionStart, distanceBeforeStep)) /
+                    (Distance - distanceBeforeStep);
             if (Telemetry != null)
             {
                 int section = telemetryRoute.SectionAt(Distance, out _);

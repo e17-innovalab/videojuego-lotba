@@ -21,6 +21,7 @@ namespace Lotba.Game
         private readonly List<JumpArcTrajectory> activeJumpArcs = new List<JumpArcTrajectory>(16);
         private readonly List<ObstacleBlock> activeBlocks = new List<ObstacleBlock>(64);
         private readonly List<TrackSpan> letterReservations = new List<TrackSpan>(8);
+        private readonly List<TrackSpan> guideGemReservations = new List<TrackSpan>(8);
         private readonly Dictionary<int, int> activeGemLaneBySlot = new Dictionary<int, int>(256);
         private readonly List<int> gemSlotCleanupBuffer = new List<int>(32);
 
@@ -69,6 +70,7 @@ namespace Lotba.Game
             activeJumpArcs.Clear();
             activeBlocks.Clear();
             letterReservations.Clear();
+            guideGemReservations.Clear();
             activeGemLaneBySlot.Clear();
             gemSlotCleanupBuffer.Clear();
             recoveryStartDistance = -1f;
@@ -103,6 +105,7 @@ namespace Lotba.Game
                 if (activeBlocks[i].EndZ >= startDistance && activeBlocks[i].StartZ <= quietEnd) activeBlocks.RemoveAt(i);
             for (int i = letterReservations.Count - 1; i >= 0; i--)
                 if (letterReservations[i].End >= startDistance && letterReservations[i].Start <= quietEnd) letterReservations.RemoveAt(i);
+            guideGemReservations.RemoveAll(span => span.End >= startDistance && span.Start <= quietEnd);
             gemSlotCleanupBuffer.Clear();
             foreach (var slot in activeGemLaneBySlot.Keys)
             {
@@ -127,10 +130,24 @@ namespace Lotba.Game
             }
 
             // Si está dentro de una zona restringida (transiciones o reservas de pista), prohibir gemas comunes
-            if (IsZoneRestricted(z))
-                return true;
-
+            if (IsZoneRestricted(z)) return true;
+            foreach (var span in guideGemReservations)
+                if (z >= span.Start && z <= span.End) return true;
             return false;
+        }
+
+        private bool CanPlaceGuideGem(float z) =>
+            !IsGemForbiddenAt(z) && !IsLetterAt(z, 6f) &&
+            !activeGemLaneBySlot.ContainsKey(Mathf.RoundToInt(z / GridStep));
+
+        public bool CanPlaceGuideRow(float start, float spacing) =>
+            CanPlaceGuideGem(start) && CanPlaceGuideGem(start + spacing) && CanPlaceGuideGem(start + 2f * spacing);
+
+        public void PlaceGuideGems(int lane, float start, float spacing)
+        {
+            guideGemReservations.Add(new TrackSpan(start - GridStep, start + 2f * spacing + GridStep));
+            for (int i = 0; i < 3; i++)
+                EmitItem(TrackSpawnItem.CreateGem(lane, start + i * spacing, 1.1f));
         }
 
         public bool IsZoneRestricted(float z, bool isRecovery = false)
@@ -381,12 +398,10 @@ namespace Lotba.Game
             }
         }
 
-        public void RequestLetterPlacement(float z, int lane)
+        public void PlaceLetterWithReservation(float z, int lane, float clearance)
         {
-            if (world != null)
-            {
-                world.TryPlaceLetterAt(z, lane);
-            }
+            if (world == null || world.TryPlaceLetterAt(z, lane))
+                RegisterLetterReservation(z, clearance);
         }
 
         public void PopulateAhead(in GenerationContext context)
@@ -401,6 +416,8 @@ namespace Lotba.Game
                 if (activeBlocks[i].EndZ < cleanupZ) activeBlocks.RemoveAt(i);
             for (int i = letterReservations.Count - 1; i >= 0; i--)
                 if (letterReservations[i].End < cleanupZ) letterReservations.RemoveAt(i);
+            for (int i = guideGemReservations.Count - 1; i >= 0; i--)
+                if (guideGemReservations[i].End < cleanupZ) guideGemReservations.RemoveAt(i);
 
             int minSlotToKeep = Mathf.FloorToInt(cleanupZ / GridStep);
             gemSlotCleanupBuffer.Clear();

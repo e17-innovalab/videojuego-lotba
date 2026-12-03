@@ -181,23 +181,9 @@ namespace Lotba.Game
                 endingStarted = Time.unscaledTime;
                 endingContinuedAt = float.PositiveInfinity;
                 endingBackground.gameObject.SetActive(true);
-                if (ending != RunEnding.RouteComplete)
-                {
-                    endingReflection.maxVisibleCharacters = 0;
-                    endingReflection.ForceMeshUpdate();
-                    endingReflectionCharacters = endingReflection.textInfo.characterCount;
-                }
-            }
-            if (ending == RunEnding.RouteComplete)
-            {
-                endingBackground.color = Color.clear;
-                endingMessage.alpha = 0f;
-                endingMessage.blocksRaycasts = false;
-                endingContinueButton.interactable = false;
-                endingResults.alpha = 1f;
-                endingResults.interactable = endingResults.blocksRaycasts = true;
-                resultPanel.SetActive(!TelemetryOpen && !RankingOpen);
-                return;
+                endingReflection.maxVisibleCharacters = 0;
+                endingReflection.ForceMeshUpdate();
+                endingReflectionCharacters = endingReflection.textInfo.characterCount;
             }
             float age = Time.unscaledTime - endingStarted;
             float fadeStart = ending == RunEnding.Brake ? RunnerWorld.BrakeSlideSeconds : 0f;
@@ -406,9 +392,11 @@ namespace Lotba.Game
             if (speedOffer != null)
             {
                 speedOffer.gameObject.SetActive(false); // Replaced by the authored transition prefab.
-                milestoneBar.gameObject.SetActive(active && session.HasDecisionProgress &&
+                bool showFinish = session.HasFinishProgress;
+                milestoneBar.gameObject.SetActive(active && (showFinish || session.HasDecisionProgress) &&
                     !session.RecoveryForkActive && !session.RecoveryActive);
-                float progress = Mathf.Lerp(milestoneFill.anchorMin.y, milestoneFillEnd.y, session.OfferProgress);
+                float progress = Mathf.Lerp(milestoneFill.anchorMin.y, milestoneFillEnd.y,
+                    showFinish ? session.FinishProgress : session.OfferProgress);
                 milestoneFill.anchorMax = new Vector2(milestoneFillEnd.x, progress);
                 milestoneRider.anchorMin = new Vector2(milestoneRiderMin.x, milestoneRiderMin.y + progress);
                 milestoneRider.anchorMax = new Vector2(milestoneRiderMax.x, milestoneRiderMax.y + progress);
@@ -454,7 +442,7 @@ namespace Lotba.Game
                 {
                     RunEnding.Brake => "VOS MARCASTE\nEL FINAL",
                     RunEnding.Overload => "FIN DE LA\nPARTIDA",
-                    _ => "RECORRIDO\nCOMPLETADO"
+                    _ => "LLEGASTE A\nLA META"
                 };
                 resultPoints.text = $"{session.Score:N0} PUNTOS";
                 resultRows[0].text = $"Recorriste {ResultHighlight($"{session.Distance / 1000f:0.0#} km", settings.Brand.White)}";

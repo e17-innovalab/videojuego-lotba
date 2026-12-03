@@ -54,5 +54,14 @@ MonoBehaviour:
   hurdleChance: 0.2
   containerGateObstacle: {fileID: 11400000, guid: 1d62b76cff7a43f389a873a56c62828f, type: 2}
   containerGateChance: 0.7
+  guidedContainerGateChance: 0.45
+  chainedContainerGateChance: 0.85
+  containerLabyrinthChance: 0.42
+  containerLabyrinthRows: 6
+  splitAfterZigzagChance: 0.45
+  containerSequenceGapScale: 0.60
+  gemDetourChance: 0.35
+  integratedRampsOnly: 1
+  pressureHalfTimeSeconds: 45
   overloadCollisionCount: 6
   overloadCollisionWindowSeconds: 10

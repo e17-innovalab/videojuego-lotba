@@ -1016,7 +1016,9 @@ namespace Lotba.Game
                 obstacleIntensity: obstacleIntensity,
                 gemIntensity: gemIntensity,
                 recoveryChallengeEnd: cameraSession != null ? cameraSession.RecoveryChallengeEnd : -1f,
-                pinkGemLevel: cameraSession != null ? cameraSession.PinkGemActivationCount : 0
+                pinkGemLevel: cameraSession != null ? cameraSession.PinkGemActivationCount : 0,
+                finalSectionDrivingSeconds: cameraSession?.FinalSectionDrivingSeconds ?? 0f,
+                laneChangeSeconds: settings.LaneChangeTime
             );
 
             trackScheduler.PopulateAhead(context);

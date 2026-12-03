@@ -37,6 +37,13 @@ namespace Lotba.Game
         public BackdropExitSection BackdropExit => backdropExitSection;
         public Vector2 BackdropExitRange => backdropExitRange;
 #if UNITY_EDITOR
+        internal RouteSection CopyWithoutLetters()
+        {
+            var copy = (RouteSection)MemberwiseClone();
+            copy.allowLetters = false;
+            return copy;
+        }
+
         internal void ConfigurePreview(MapDefinition previewMap, EncounterProfile profile)
         {
             map = previewMap;
@@ -68,7 +75,24 @@ namespace Lotba.Game
         [SerializeField] private MapDefinition lastLetterZone;
         public MapDefinition LastLetterZone => lastLetterZone;
         public int LastLetterFinalSectionModule => lastLetterFinalSectionModule;
+        [SerializeField, Min(0), Tooltip("Finish marker in modules from the start of the final section. Zero uses the route length.")]
+        private int finalSectionFinishModule;
+
         public float FinishDistance
+        {
+            get
+            {
+                if (finalSectionFinishModule == 0 || sections == null || sections.Length == 0)
+                    return CourseLength;
+                float start = 0f;
+                for (int i = 0; i < sections.Length - 1; i++)
+                    start += sections[i].ModuleCount * RoadStandard.ModuleLength;
+                float finish = start + finalSectionFinishModule * RoadStandard.ModuleLength;
+                return CourseLength > 0f ? Mathf.Min(finish, CourseLength) : finish;
+            }
+        }
+
+        public float CourseLength
         {
             get
             {
@@ -130,7 +154,7 @@ namespace Lotba.Game
 
             var route = Instantiate(this);
             route.hideFlags = HideFlags.DontSave;
-            route.sections = new[] { finalSection };
+            route.sections = new[] { finalSection.CopyWithoutLetters() };
             return route;
         }
 
