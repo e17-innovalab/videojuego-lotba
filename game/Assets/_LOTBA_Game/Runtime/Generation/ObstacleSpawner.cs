@@ -17,6 +17,7 @@ namespace Lotba.Game
         private int currentSafeLane = 1;
         private int previousVehicleLane = -1;
         private float nextElevatedDistance;
+        private bool previousEncounterElevated;
         private System.Random random;
 
         public void Reset(int baseSeed)
@@ -27,10 +28,12 @@ namespace Lotba.Game
             currentSafeLane = 1;
             previousVehicleLane = -1;
             nextElevatedDistance = 180f;
+            previousEncounterElevated = false;
         }
 
         public void BeginRecoveryChallenge(float startDistance, float firstAerialDelay)
         {
+            previousEncounterElevated = false;
             nextObstacleDistance = Mathf.Ceil(startDistance / TrackScheduler.GridStep) * TrackScheduler.GridStep
                 + TrackScheduler.GridStep * 8f;
             nextElevatedDistance = startDistance + Mathf.Max(0f, firstAerialDelay);
@@ -76,10 +79,15 @@ namespace Lotba.Game
                 bool recoveryAerialWindow = isRecovery && profile != null &&
                     profile.RecoveryAerialEncounterChance > 0f && nextObstacleDistance >= nextElevatedDistance;
 
-                float encounterSpanAhead = 21f;
-                if ((!isRecovery || recoveryAerialWindow) && context.Rules.AllowElevatedEncounters &&
+                const float GroundSpanAhead = 21f;
+                float encounterSpanAhead = GroundSpanAhead;
+                bool aerialDue = (!isRecovery || recoveryAerialWindow) && context.Rules.AllowElevatedEncounters &&
                     elevatedCatalog.ElevatedBus != null && elevatedCatalog.ElevatedBus.RideableRoof &&
-                    nextObstacleDistance >= nextElevatedDistance)
+                    nextObstacleDistance >= nextElevatedDistance;
+                if (!isRecovery && (aerialDue || previousEncounterElevated) &&
+                    profile != null && profile.RampReactionSeconds > 0f)
+                    encounterLead = context.Speed * profile.RampReactionSeconds;
+                if (aerialDue)
                 {
                     // Incluye rampa, buses, salto de salida y aterrizaje para no invadir letras
                     // ni encuentros ya reservados a lo largo de un patrón elevado.
@@ -87,8 +95,14 @@ namespace Lotba.Game
                         context.Speed * (JumpArc.Duration + .45f);
                 }
 
+                float encounterStart = nextObstacleDistance - encounterLead - 3f;
+                bool aerialFits = !aerialDue || !scheduler.IsObstacleSpanForbidden(
+                    encounterStart, nextObstacleDistance + encounterSpanAhead, isRecovery);
+                if (!isRecovery && !aerialFits && profile != null && profile.ContainerGateChance > 0f)
+                    encounterSpanAhead = GroundSpanAhead;
+
                 if (scheduler.IsObstacleForbiddenAt(nextObstacleDistance, isRecovery) ||
-                    scheduler.IsObstacleSpanForbidden(nextObstacleDistance - encounterLead - 3f,
+                    scheduler.IsObstacleSpanForbidden(encounterStart,
                         nextObstacleDistance + encounterSpanAhead, isRecovery))
                 {
                     nextObstacleDistance += TrackScheduler.GridStep * 2f;
@@ -104,14 +118,14 @@ namespace Lotba.Game
                     continue;
                 }
 
-                bool canSpawnElevated = context.Rules.AllowElevatedEncounters && elevatedCatalog.ElevatedBus != null &&
-                    elevatedCatalog.ElevatedBus.RideableRoof && nextObstacleDistance >= nextElevatedDistance &&
+                bool canSpawnElevated = aerialDue && aerialFits &&
                     (!isRecovery || recoveryAerialWindow && random.NextDouble() <
                         Mathf.Lerp(profile.RecoveryAerialEncounterChance, 1f, routeProgress));
 
                 if (canSpawnElevated)
                 {
                     SpawnElevatedEncounter(elevatedCatalog, context, isRecovery, routeProgress, scheduler);
+                    previousEncounterElevated = true;
                     float interval = profile != null
                         ? isRecovery
                             ? profile.RecoveryAerialInterval * Mathf.Lerp(1f,
@@ -123,6 +137,7 @@ namespace Lotba.Game
                 else
                 {
                     SpawnGroundObstacles(catalog, profile, context, isRecovery, intensity, routeProgress, scheduler);
+                    previousEncounterElevated = false;
                     if (recoveryAerialWindow && profile != null)
                         nextElevatedDistance = nextObstacleDistance + profile.RecoveryAerialInterval *
                             Mathf.Lerp(1f, profile.RecoveryAdvancedAerialIntervalMultiplier, routeProgress);
@@ -137,12 +152,21 @@ namespace Lotba.Game
             // Progreso dinámico de dificultad a lo largo del recorrido (0 = inicio/fácil, 1 = avanzado/difícil)
             float routeProgress = isRecovery ? RouteProgress(context, nextObstacleDistance) : profileProgress;
             float sectionProgress = 0f;
+            float metresIntoSection = 0f;
             if (context.Route != null && context.Route.Sections != null && context.Route.Sections.Length > 0)
             {
-                sectionProgress = (float)context.Route.SectionAt(nextObstacleDistance, out _) / Mathf.Max(1, context.Route.Sections.Length - 1);
+                int section = context.Route.SectionAt(nextObstacleDistance, out float sectionStart);
+                sectionProgress = (float)section / Mathf.Max(1, context.Route.Sections.Length - 1);
+                metresIntoSection = nextObstacleDistance - sectionStart;
             }
             float difficulty = Mathf.Clamp01(Mathf.Max(routeProgress, sectionProgress) * 0.75f + (context.ObstacleIntensity - 1f) * 0.25f);
             if (isRecovery) difficulty = Mathf.Lerp(.72f, 1f, routeProgress);
+            float speedReactionDistance = profile == null
+                ? context.Speed * .85f
+                : isRecovery
+                    ? context.Speed * Mathf.Lerp(profile.ObstacleReactionSecondsAt(routeProgress),
+                        profile.RecoveryAdvancedReactionSeconds, routeProgress)
+                    : profile.GroundObstacleGapAt(context.Speed, routeProgress, metresIntoSection);
 
             // Transición suave de carril seguro cada pocas olas
             if (random.NextDouble() < 0.35)
@@ -159,7 +183,14 @@ namespace Lotba.Game
             bool isHurdleWave = !isRecovery && profile != null && random.NextDouble() < profile.HurdleChance;
             bool preferLongVehicle = profile != null && random.NextDouble() < profile.LongVehicleChance;
 
-            if (isHurdleWave)
+            var container = profile != null ? profile.ContainerGateObstacle : null;
+            if (!isRecovery && container != null && profile.ContainerGateChance > 0f &&
+                random.NextDouble() < profile.ContainerGateChance &&
+                TrySpawnContainerGates(container, patternZ, speedReactionDistance, context.Route, scheduler, out float gateEnd))
+            {
+                patternEndZ = gateEnd;
+            }
+            else if (isHurdleWave)
             {
                 // Patrón: Salto de valla sobre obstáculo bajo en el carril seguro (con arco parabólico de 5 gemas sobre la grilla)
                 patternEndZ = SpawnHurdleJump(catalog, safeLane, patternZ, scheduler);
@@ -184,10 +215,6 @@ namespace Lotba.Game
             }
 
             // Distancia de reacción garantizada alineada a la grilla de 3m
-            float reactionSeconds = profile != null ? profile.ObstacleReactionSecondsAt(routeProgress) : .85f;
-            if (isRecovery && profile != null)
-                reactionSeconds = Mathf.Lerp(reactionSeconds, profile.RecoveryAdvancedReactionSeconds, routeProgress);
-            float speedReactionDistance = context.Speed * reactionSeconds;
             float patternClearance = profile != null
                 ? Mathf.Max(profile.ObstacleClearance, speedReactionDistance)
                 : context.Rules.MinimumObstacleSpacing;
@@ -211,6 +238,37 @@ namespace Lotba.Game
             }
 
             nextObstacleDistance = Mathf.Ceil(nextDistance / TrackScheduler.GridStep) * TrackScheduler.GridStep;
+        }
+
+        private bool TrySpawnContainerGates(ObstacleDefinition container, float startZ, float reactionDistance,
+            RouteDefinition route, TrackScheduler scheduler, out float endZ)
+        {
+            float halfLength = container.Length * .5f;
+            float spacing = Mathf.Ceil((container.Length + reactionDistance) / TrackScheduler.GridStep) * TrackScheduler.GridStep;
+            float secondZ = startZ + spacing;
+            endZ = secondZ + halfLength;
+            if (endZ >= route.SectionEndDistanceAt(startZ) ||
+                scheduler.IsObstacleSpanForbidden(startZ - halfLength, endZ))
+                return false;
+
+            int entryLane = currentSafeLane;
+            int exitLane = entryLane == 1 ? (random.Next(2) == 0 ? 0 : 2) : 1;
+            SpawnContainerGate(container, entryLane, startZ, scheduler);
+            SpawnContainerGate(container, exitLane, secondZ, scheduler);
+            currentSafeLane = exitLane;
+            return true;
+        }
+
+        private static void SpawnContainerGate(ObstacleDefinition container, int openLane, float z,
+            TrackScheduler scheduler)
+        {
+            float halfLength = container.Length * .5f;
+            for (int lane = 0; lane < 3; lane++)
+            {
+                if (lane == openLane) continue;
+                scheduler.EmitItem(TrackSpawnItem.CreateObstacle(lane, z, container));
+                scheduler.RegisterObstacleBlock(lane, z - halfLength, z + halfLength, 0f, container.Height);
+            }
         }
 
         private static float RouteProgress(in GenerationContext context, float distance)
@@ -417,9 +475,7 @@ namespace Lotba.Game
                     bus, speed, scheduler);
                 currentSafeLane = configuredPattern == VehiclePattern.LateralRoofLeap ? neighborLane :
                     configuredPattern == VehiclePattern.SplitLaneBusHops ? (neighborLane == 0 ? 2 : 0) : lane;
-                float configuredGap = Mathf.Ceil(Mathf.Max(22f, speed *
-                    (profile != null ? profile.ObstacleReactionSecondsAt(routeProgress) : .85f)) / TrackScheduler.GridStep)
-                    * TrackScheduler.GridStep;
+                float configuredGap = RampExitGap(profile, routeProgress, speed, 22f);
                 nextObstacleDistance = patternEndZ + configuredGap;
                 return;
             }
@@ -498,9 +554,20 @@ namespace Lotba.Game
 
             float intensity = Mathf.Max(0.5f, context.Rules.ObstacleIntensity * context.ObstacleIntensity);
             float minimumGap = Mathf.Clamp(22f / intensity, 15f, 27f);
-            float reactionGap = speed * (profile != null ? profile.ObstacleReactionSecondsAt(routeProgress) : .85f);
-            float gap = Mathf.Ceil(Mathf.Max(minimumGap, reactionGap) / TrackScheduler.GridStep) * TrackScheduler.GridStep;
+            float gap = RampExitGap(profile, routeProgress, speed, minimumGap);
             nextObstacleDistance = patternEndZ + gap;
+        }
+
+        private static float RampExitGap(EncounterProfile profile, float progress, float speed, float minimumGap)
+        {
+            float reactionSeconds = profile != null ? profile.ObstacleReactionSecondsAt(progress) : .85f;
+            if (profile != null && profile.RampReactionSeconds > 0f)
+            {
+                reactionSeconds = profile.RampReactionSeconds;
+                minimumGap = 12f;
+            }
+            return Mathf.Ceil(Mathf.Max(minimumGap, speed * reactionSeconds) / TrackScheduler.GridStep)
+                * TrackScheduler.GridStep;
         }
 
         private float SpawnNewAerialPattern(VehiclePattern pattern, int lane, int neighborLane,

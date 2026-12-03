@@ -122,6 +122,18 @@ namespace Lotba.Game
             return Vector2.one * sectionStart + section.BackdropExitRange * length;
         }
 #if UNITY_EDITOR
+        internal RouteDefinition CreateFinalSectionPlaytest()
+        {
+            if (sections == null || sections.Length == 0) return null;
+            RouteSection finalSection = sections[sections.Length - 1];
+            if (finalSection?.Map == null || finalSection.Map.DisplayName != "Humedales") return null;
+
+            var route = Instantiate(this);
+            route.hideFlags = HideFlags.DontSave;
+            route.sections = new[] { finalSection };
+            return route;
+        }
+
         /// <summary>Creates an unsaved, single-zone route for the artist preview.</summary>
         public static RouteDefinition CreatePreview(MapDefinition map, EncounterProfile profile = null)
         {

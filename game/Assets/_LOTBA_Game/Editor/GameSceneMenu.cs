@@ -12,6 +12,16 @@ namespace Lotba.Game.Editor
         [MenuItem("LOTBA/Open art preview")]
         public static void OpenArtPreview() => Open("Assets/_LOTBA_Game/Scenes/ArtPreview.unity");
 
+        [MenuItem("LOTBA/Probar Humedales")]
+        public static void PlayHumedales()
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode ||
+                !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            EditorSceneManager.OpenScene("Assets/_LOTBA_Game/Scenes/Game.unity");
+            SessionState.SetBool(GameController.HumedalesPlaytestKey, true);
+            EditorApplication.isPlaying = true;
+        }
+
         private static void Open(string path)
         {
             if (EditorApplication.isPlaying) return;

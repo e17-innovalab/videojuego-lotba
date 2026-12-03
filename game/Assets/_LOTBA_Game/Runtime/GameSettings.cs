@@ -10,6 +10,18 @@ namespace Lotba.Game
         [SerializeField, Tooltip("Endpoint HTTPS de métricas de uso de la APK interna. Vacío desactiva la medición.")]
         private string appUsageEndpoint;
         public string AppUsageEndpoint => appUsageEndpoint;
+#if UNITY_EDITOR
+        [SerializeField, Tooltip("Desactiva el guardado y envío de reportes al iniciar Play Mode en el Editor.")]
+        private bool skipEditorTelemetry = true;
+        public bool SkipEditorTelemetry => skipEditorTelemetry;
+#else
+        public bool SkipEditorTelemetry => false;
+#endif
+
+        [Header("Duración de partida")]
+        [SerializeField, Min(1f), Tooltip("Tiempo de partida en segundos antes del corte por sobrecarga. Excluye las pausas.")]
+        private float runTimeLimitSeconds = 480f;
+        public float RunTimeLimitSeconds => Mathf.Max(1f, runTimeLimitSeconds);
 
         [Header("Transiciones y recupero")]
         [SerializeField] private SectionTransitionSettings transitions = new SectionTransitionSettings();

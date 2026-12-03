@@ -10,27 +10,28 @@ MonoBehaviour:
   m_Enabled: 1
   m_Script: {fileID: 11500000, guid: 715aafaee0f5451d9d3c310173d4ba27, type: 3}
   m_Name: EncounterProfile_Humedales
-  gemInterval: 52
+  gemInterval: 58
   parallelThreadChance: 0.15
   laneChangeChance: 0.45
   gemIntervalVariation: 0.20
-  vehiclePatternInterval: 105
-  vehiclePatternIntervalSeconds: 5.2
+  vehiclePatternInterval: 165
+  vehiclePatternIntervalSeconds: 6.5
   letterInterval: 125
   letterIntervalVariation: 0.1
   trafficObstacleChance: 0.18
   longVehicleChance: 0
   threeBusRampChance: 0.08
   roofJumpExitChance: 0.12
-  obstacleReactionSeconds: 0.82
-  difficultyProgressionMetres: 1800
-  advancedObstacleReactionSeconds: 0.65
+  obstacleReactionSeconds: 0.56
+  rampReactionSeconds: 0.32
+  difficultyProgressionMetres: 900
+  advancedObstacleReactionSeconds: 0.48
   advancedObstacleInterval: 9
-  advancedVehiclePatternIntervalSeconds: 4
+  advancedVehiclePatternIntervalSeconds: 5.5
   advancedTrafficObstacleChance: 0.42
   advancedThreeBusRampChance: 0.3
   advancedRoofJumpExitChance: 0.35
-  gemRowIntervalSeconds: 1.5
+  gemRowIntervalSeconds: 1.7
   gemCollectionIntervalSeconds: 0.12
   aerialGemCollectionIntervalSeconds: 0.15
   aerialLandingGemBufferMetres: 6
@@ -44,8 +45,14 @@ MonoBehaviour:
   pinkGemDodgeReactionTime: 0.01
   obstacleInterval: 11
   obstacleClearance: 7
+  groundGapByProgress: {x: 28, y: 20}
+  groundGapProgressionMetres: 2600
   extraObstacleChance: 0.55
   singleBlockerWeight: 0.25
   corridorGateWeight: 0.5
   slalomWeight: 0.25
   hurdleChance: 0.2
+  containerGateObstacle: {fileID: 11400000, guid: 1d62b76cff7a43f389a873a56c62828f, type: 2}
+  containerGateChance: 0.7
+  overloadCollisionCount: 6
+  overloadCollisionWindowSeconds: 10

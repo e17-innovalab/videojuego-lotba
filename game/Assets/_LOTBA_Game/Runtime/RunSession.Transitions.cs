@@ -22,7 +22,7 @@ namespace Lotba.Game
         public void UpdateTransitionArrival()
         {
             AnnounceTransitionIfNeeded();
-            if (Telemetry == null || State != RunState.Running || OfferPending || RecoveryForkActive ||
+            if ((Telemetry == null && !IsEditorPlaytest) || State != RunState.Running || OfferPending || RecoveryForkActive ||
                 CurrentTransition == null || Distance < CurrentTransition.Stop) return;
             transitionDecisionPending = true;
             Speed = 0f;

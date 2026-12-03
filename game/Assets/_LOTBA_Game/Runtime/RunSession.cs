@@ -18,6 +18,8 @@ namespace Lotba.Game
         private const float ImpactProtectionSeconds = 1.1f;
         private float impactTime = float.NegativeInfinity;
         private float protectedUntil;
+        private readonly System.Collections.Generic.Queue<float> recentOverloadCollisions = new();
+        private int overloadCollisionSection = -1;
         private float previousOfferDistance;
         public TurboParameters ManualTurbo { get; }
         public TurboParameters SpeedOfferTurbo { get; }
@@ -92,6 +94,48 @@ namespace Lotba.Game
             finishDistance = telemetryRoute?.FinishDistance ?? 0f;
             Speed = PeakSpeed = settings.InitialSpeed;
         }
+#if UNITY_EDITOR
+        public bool IsEditorPlaytest { get; private set; }
+
+        internal void StartEditorPlaytest(RouteDefinition fullRoute)
+        {
+            if (State != RunState.Ready) return;
+            var approach = new RunSession(settings, fullRoute) { IsEditorPlaytest = true };
+            approach.Start();
+            int finalSection = fullRoute.Sections.Length - 1;
+            while (approach.State == RunState.Running &&
+                fullRoute.SectionAt(approach.Distance, out _) < finalSection)
+            {
+                approach.Tick(.02f);
+                approach.UpdateTransitionArrival();
+                if (!approach.OfferPending) continue;
+                approach.Tick(settings.DecisionCountdownSeconds);
+                approach.Gems += Math.Max(0, approach.UpgradeCost - approach.GemBalance);
+                approach.ChooseTransitionUpgrade(true);
+            }
+            if (approach.State != RunState.Running)
+            {
+                UnityEngine.Debug.LogError("La simulación previa terminó antes de llegar a Humedales.");
+                return;
+            }
+
+            IsEditorPlaytest = true;
+            Start();
+            Elapsed = RealElapsed = approach.Elapsed;
+            PurchasedSpeed = approach.PurchasedSpeed;
+            SpeedUpgrades = approach.SpeedUpgrades;
+            VoluntaryBoosts = approach.VoluntaryBoosts;
+            PurchasedGemMultiplier = approach.PurchasedGemMultiplier;
+            PurchasedPointMultiplier = approach.PurchasedPointMultiplier;
+            PinkGemsUnlocked = approach.PinkGemsUnlocked;
+            activeTurbo = approach.activeTurbo;
+            turbo.Activate(Elapsed, approach.turbo.TimeLeft(Elapsed));
+            Speed = MovementSpeed = CalculateUnbrakedSpeed();
+            PeakSpeed = Math.Max(approach.PeakSpeed, Speed);
+        }
+#else
+        public bool IsEditorPlaytest => false;
+#endif
         public void Start()
         {
             if (State != RunState.Ready) return;
@@ -99,6 +143,8 @@ namespace Lotba.Game
             braking = new BrakingState(BrakingConfiguration);
             State = RunState.Running;
             if (telemetryRoute == null) return;
+            RefreshTransitionOffer();
+            if (IsEditorPlaytest) return;
             Telemetry = new RunTelemetry
             {
                 gameVersion = UnityEngine.Application.version,
@@ -108,7 +154,6 @@ namespace Lotba.Game
                 braking = RunBrakingConfiguration.From(BrakingConfiguration),
                 startedAtUtc = DateTime.UtcNow.ToString("O")
             };
-            RefreshTransitionOffer();
             Record("run_started");
         }
 #if UNITY_EDITOR
@@ -137,7 +182,12 @@ namespace Lotba.Game
         {
             if (State != RunState.Running) return;
             float step = dt;
-            Elapsed += step;
+            Elapsed = Math.Min(Elapsed + step, settings.RunTimeLimitSeconds);
+            if (Elapsed >= settings.RunTimeLimitSeconds)
+            {
+                EndForOverload();
+                return;
+            }
             if (OfferPending) { MovementSpeed = 0f; return; }
             UpdateRecoveryFork();
             float desiredSpeed = CalculateUnbrakedSpeed();
@@ -275,7 +325,29 @@ namespace Lotba.Game
             Record("obstacle_hit", obstacleId, -loss, gemDelta: -gemLoss, duringBoost: duringBoost,
                 pinkDodgeEncounter: pinkDodgeEncounter, streakBefore: lostStreak);
             OnRecoveryImpact(loss, gemLoss);
+            CheckCollisionOverload();
             return loss;
+        }
+
+        private void CheckCollisionOverload()
+        {
+            if (telemetryRoute == null) return;
+            int section = telemetryRoute.SectionAt(Distance, out _);
+            if (section != overloadCollisionSection)
+            {
+                recentOverloadCollisions.Clear();
+                overloadCollisionSection = section;
+            }
+
+            var profile = telemetryRoute.Sections[section].EncounterProfile;
+            if (profile == null || profile.OverloadCollisionCount <= 0) return;
+
+            float cutoff = Elapsed - profile.OverloadCollisionWindowSeconds;
+            while (recentOverloadCollisions.Count > 0 && recentOverloadCollisions.Peek() < cutoff)
+                recentOverloadCollisions.Dequeue();
+            recentOverloadCollisions.Enqueue(Elapsed);
+            if (recentOverloadCollisions.Count >= profile.OverloadCollisionCount)
+                EndForOverload();
         }
         public void Pause()
         {

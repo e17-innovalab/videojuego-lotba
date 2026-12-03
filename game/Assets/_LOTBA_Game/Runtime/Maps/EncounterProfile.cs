@@ -57,8 +57,15 @@ namespace Lotba.Game
         private float obstacleInterval = 32f;
         [SerializeField, Min(2f), Tooltip("Separación mínima después del final físico de un patrón.")]
         private float obstacleClearance = 10f;
+        [SerializeField, Tooltip("Separación de encuentros terrestres al inicio (X) y al final (Y) de la progresión, en metros. X en cero mantiene la separación por tiempo de reacción.")]
+        private Vector2 groundGapByProgress;
+        [SerializeField, Min(0f), Tooltip("Metros de zona para reducir la separación terrestre. Cero usa la progresión general del perfil.")]
+        private float groundGapProgressionMetres;
         [SerializeField, Min(.1f), Tooltip("Tiempo mínimo de lectura antes de otro patrón; la distancia crece con la velocidad.")]
         private float obstacleReactionSeconds = .85f;
+        [SerializeField, Min(0f), Tooltip("Margen de reacción alrededor de rampas en segundos. Cero usa el margen general.")]
+        private float rampReactionSeconds;
+        public float RampReactionSeconds => rampReactionSeconds > 0f ? Mathf.Max(.3f, rampReactionSeconds) : 0f;
         [Header("Escalado gradual dentro de la zona")]
         [SerializeField, Min(0f), Tooltip("Metros desde el inicio de esta zona para alcanzar los valores avanzados. Cero desactiva el escalado.")]
         private float difficultyProgressionMetres;
@@ -86,6 +93,12 @@ namespace Lotba.Game
         [SerializeField, Min(0f)] private float corridorGateWeight = .35f;
         [SerializeField, Min(0f)] private float slalomWeight = .20f;
         [SerializeField, Range(0f, 1f)] private float hurdleChance = .15f;
+        [SerializeField, Tooltip("Contenedor utilizado para formar dos portones con un carril libre cada uno.")]
+        private ObstacleDefinition containerGateObstacle;
+        [SerializeField, Range(0f, 1f)] private float containerGateChance;
+        [SerializeField, Min(0), Tooltip("Choques dentro de la ventana que provocan sobrecarga. Cero desactiva el corte.")]
+        private int overloadCollisionCount;
+        [SerializeField, Min(1f)] private float overloadCollisionWindowSeconds = 10f;
 
         public int GemThreads => Mathf.Clamp(gemThreads, 1, 3);
         public float ParallelThreadChance => parallelThreadChance;
@@ -131,6 +144,17 @@ namespace Lotba.Game
         private float DifficultyT(float progress) => DifficultyProgressionMetres > 0f ? Mathf.Clamp01(progress) : 0f;
         public float ObstacleReactionSecondsAt(float progress) => Mathf.Lerp(ObstacleReactionSeconds,
             Mathf.Max(.1f, advancedObstacleReactionSeconds), DifficultyT(progress));
+        public float GroundObstacleGapAt(float speed, float progress, float metresIntoSection)
+        {
+            if (groundGapByProgress.x <= 0f) return speed * ObstacleReactionSecondsAt(progress);
+
+            const float MinimumLaneChangeWindowSeconds = .3f;
+            float gapProgress = groundGapProgressionMetres > 0f
+                ? Mathf.Clamp01(metresIntoSection / groundGapProgressionMetres)
+                : DifficultyT(progress);
+            float targetGap = Mathf.Lerp(groundGapByProgress.x, groundGapByProgress.y, gapProgress);
+            return Mathf.Max(targetGap, speed * MinimumLaneChangeWindowSeconds);
+        }
         public float ObstacleIntervalAt(float progress) => Mathf.Lerp(ObstacleInterval,
             Mathf.Max(4f, advancedObstacleInterval), DifficultyT(progress));
         public float VehiclePatternIntervalSecondsAt(float progress) => Mathf.Lerp(VehiclePatternIntervalSeconds,
@@ -149,6 +173,10 @@ namespace Lotba.Game
         public float LetterIntervalVariation => Mathf.Clamp01(letterIntervalVariation);
         public float ExtraObstacleChance => extraObstacleChance;
         public float HurdleChance => hurdleChance;
+        public ObstacleDefinition ContainerGateObstacle => containerGateObstacle;
+        public float ContainerGateChance => containerGateChance;
+        public int OverloadCollisionCount => overloadCollisionCount;
+        public float OverloadCollisionWindowSeconds => Mathf.Max(1f, overloadCollisionWindowSeconds);
 
         public GroundEncounterPattern PickGroundPattern(System.Random random)
         {

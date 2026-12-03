@@ -643,6 +643,17 @@ namespace Lotba.Game
         public event Action<bool, bool> PinkGemMissed;
         public event Action<bool, int, bool> ImpactFeedback;
         public RouteDefinition Route => roadStream.Route;
+#if UNITY_EDITOR
+        internal RouteDefinition PrepareHumedalesPlaytestRoute()
+        {
+            var route = Route.CreateFinalSectionPlaytest();
+            if (route == null)
+                Debug.LogError("El recorrido de Game debe terminar en Humedales para iniciar esta prueba.", this);
+            else
+                roadStream.SetRoute(route);
+            return route;
+        }
+#endif
         public enum ItemKind { Gem, Obstacle }
         private sealed class TrackItem
         {

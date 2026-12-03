@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: GameSettings
   m_EditorClassIdentifier: Lotba.Game::Lotba.Game.GameSettings
   appUsageEndpoint: https://frena-a-tiempo.manfred-camacho-dev.workers.dev/v1/app-usage
+  runTimeLimitSeconds: 480
+  skipEditorTelemetry: 1
   transitions:
     clearApproachMetres: 96
     clearExitMetres: 96

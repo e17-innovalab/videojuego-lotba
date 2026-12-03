@@ -40,6 +40,7 @@ namespace Lotba.Game
         public bool ConnectionTestInProgress => healthCheck;
         public event Action Changed;
         private bool healthCheck;
+        private bool localPlaytest;
         private bool draining;
         private bool wasOnline;
         private readonly Queue<DeliveryRequest> requests = new Queue<DeliveryRequest>();
@@ -70,6 +71,14 @@ namespace Lotba.Game
 #endif
         }
 
+        public void DisableNetworkForPlaytest()
+        {
+            localPlaytest = true;
+            BaseUrl = "";
+            ApiToken = "";
+            Notify("Prueba local. Envíos desactivados.");
+        }
+
         private static string LoadBundledTokenOrDefault()
         {
             TextAsset asset = Resources.Load<TextAsset>(BundledTokenResourceName);
@@ -84,6 +93,7 @@ namespace Lotba.Game
 
         private void Start()
         {
+            if (localPlaytest) return;
             wasOnline = HasNetworkConnectivity();
             QueueStartupPending();
             StartCoroutine(RetryPendingWhenOnline());
@@ -184,7 +194,7 @@ namespace Lotba.Game
 
         public void RetryPendingIfReady()
         {
-            if (Store == null) return;
+            if (localPlaytest || Store == null) return;
             if (!HasNetworkConnectivity())
             {
                 wasOnline = false;
@@ -282,6 +292,7 @@ namespace Lotba.Game
 
         public bool Configure(string urlValue, string tokenValue)
         {
+            if (localPlaytest) { Notify("Prueba local. Envíos desactivados."); return false; }
             if (!TryNormalize(urlValue, out string normalizedUrl, out string urlError))
             { Notify(urlError); return false; }
             if (!TryNormalizeToken(tokenValue, out string normalizedToken, out string tokenError))
@@ -423,6 +434,7 @@ namespace Lotba.Game
         public void TestConnection() => TestConnection(BaseUrl);
         public void TestConnection(string value)
         {
+            if (localPlaytest) return;
             if (healthCheck) return;
             ConnectionTestUrl = value ?? "";
             ConnectionTestSucceeded = null;
@@ -455,6 +467,7 @@ namespace Lotba.Game
 
         private void Enqueue(string path, string destination)
         {
+            if (localPlaytest) return;
             if (string.IsNullOrEmpty(destination) || IsDestinationBlocked(destination)) return;
             var request = new DeliveryRequest { path = path, destination = destination };
             if (!queued.Add(request.Key)) return;

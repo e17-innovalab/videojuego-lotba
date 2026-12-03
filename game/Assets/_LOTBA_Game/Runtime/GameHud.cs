@@ -449,7 +449,7 @@ namespace Lotba.Game
             }
             if (openingEnding)
             {
-                SetRankingOffer(session.Score);
+                if (!session.IsEditorPlaytest) SetRankingOffer(session.Score);
                 resultTitle.text = session.Ending switch
                 {
                     RunEnding.Brake => "VOS MARCASTE\nEL FINAL",

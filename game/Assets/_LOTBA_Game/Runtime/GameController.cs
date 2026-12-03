@@ -13,6 +13,12 @@ namespace Lotba.Game
         [SerializeField] private DeviceFeedbackAndInput devices;
         private RunSession session;
         private SessionReportTransport reportTransport;
+        private bool skipTelemetry;
+#if UNITY_EDITOR
+        public const string HumedalesPlaytestKey = "Lotba.Playtest.Humedales";
+        private RouteDefinition humedalesPlaytestRoute;
+        private RouteDefinition humedalesApproachRoute;
+#endif
         private JourneySession journeySession;
         private float nextReportSaveAttempt;
         private bool startRequested, brakeRequested, jumpRequested, pauseRequested, menuRequested, sessionReportSaved;
@@ -36,6 +42,17 @@ namespace Lotba.Game
         private void Awake()
         {
             reportTransport = gameObject.AddComponent<SessionReportTransport>();
+            skipTelemetry = settings.SkipEditorTelemetry;
+#if UNITY_EDITOR
+            if (UnityEditor.SessionState.GetBool(HumedalesPlaytestKey, false))
+            {
+                UnityEditor.SessionState.EraseBool(HumedalesPlaytestKey);
+                skipTelemetry = true;
+                humedalesApproachRoute = world.Route;
+                humedalesPlaytestRoute = world.PrepareHumedalesPlaytestRoute();
+            }
+#endif
+            if (skipTelemetry) reportTransport.DisableNetworkForPlaytest();
             journeySession = JourneySessionStore.Load();
             hud.InitializeJourneyAdmin(reportTransport, journeySession, ContinueJourney, CloseJourney);
             Application.targetFrameRate = Application.platform == RuntimePlatform.WebGLPlayer ? -1 : 60;
@@ -68,7 +85,11 @@ namespace Lotba.Game
         private void Start()
         {
             hud.SetAudioLevels(audioFeedback.MusicLevel, audioFeedback.EffectsLevel);
-            world.PrepareOpening();
+#if UNITY_EDITOR
+            if (humedalesPlaytestRoute != null) StartRun();
+            else
+#endif
+                world.PrepareOpening();
             hud.Render(session, settings, muted, devices, IsHighQuality);
 #if UNITY_ANDROID && !UNITY_EDITOR
             if (!string.IsNullOrWhiteSpace(settings.AppUsageEndpoint))
@@ -120,7 +141,7 @@ namespace Lotba.Game
             }
             if (startRequested && session.State == RunState.Ready)
             {
-                session.Start();
+                StartRun();
             }
             else if (startRequested && session.State == RunState.Finished)
             {
@@ -248,7 +269,8 @@ namespace Lotba.Game
                 world.EndRun(braked, speedBeforeBrake, UseBoostCamera,
                     braked && session.BrakeMode == BrakingMode.HoldToStop);
             }
-            if (session.State == RunState.Finished && !sessionReportSaved && Time.unscaledTime >= nextReportSaveAttempt)
+            if (session.State == RunState.Finished && !skipTelemetry &&
+                !sessionReportSaved && Time.unscaledTime >= nextReportSaveAttempt)
             {
                 nextReportSaveAttempt = Time.unscaledTime + 5f;
                 string reportPath = SessionReportWriter.Save(session.Telemetry, journey: journeySession?.Snapshot());
@@ -279,8 +301,26 @@ namespace Lotba.Game
             queuedSpeedChoice = null; queuedRecoveryChoice = decisionCountdownActive = decisionChoiceReady = false;
             decisionCountdownRemaining = 0f; hud.ShowDecisionCountdown(false, 0);
             session = new RunSession(settings, world.Route); world.ResetTrack(); hud.ResetView(); audioFeedback.Stop(); devices.CancelFeedback(); trackingSwipe = false;
-            if (start) { session.Start(); }
-            else world.PrepareOpening();
+            if (start) StartRun();
+            else
+            {
+#if UNITY_EDITOR
+                if (humedalesPlaytestRoute != null) return;
+#endif
+                world.PrepareOpening();
+            }
+        }
+
+        private void StartRun()
+        {
+#if UNITY_EDITOR
+            if (humedalesPlaytestRoute != null)
+            {
+                session.StartEditorPlaytest(humedalesApproachRoute);
+                return;
+            }
+#endif
+            session.Start();
         }
         private void ReadSwipe()
         {
@@ -331,6 +371,13 @@ namespace Lotba.Game
         }
         private void RequestStart()
         {
+#if UNITY_EDITOR
+            if (humedalesPlaytestRoute != null)
+            {
+                startRequested = true;
+                return;
+            }
+#endif
             journeySession = JourneySessionStore.Load();
             if (journeySession == null)
             {
@@ -437,6 +484,9 @@ namespace Lotba.Game
 
         private void OnDestroy()
         {
+#if UNITY_EDITOR
+            if (humedalesPlaytestRoute != null) Destroy(humedalesPlaytestRoute);
+#endif
             if (hud == null) return;
             hud.StartRequested -= RequestStart; hud.JourneyAdminRequested -= hud.OpenJourneyAdmin; hud.BrakeRequested -= RequestBrake;
             hud.PauseRequested -= RequestPause; hud.MenuRequested -= RequestMenu;
