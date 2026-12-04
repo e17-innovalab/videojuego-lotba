@@ -1176,7 +1176,9 @@ namespace Lotba.Game
             float pull = !cameraReducedMotion && riskFeedback.nearMissCameraPull && nearMissAge < 1f
                 ? Mathf.Sin(Mathf.PI * Mathf.Clamp01(nearMissAge)) * nearMissCameraSide * riskFeedback.nearMissPullMetres
                 : 0f;
-            cameraPresentation.Step(worldCamera.transform.localPosition, cameraOrigin + Vector3.right * pull, rider.localPosition.x,
+            float recoveryDrop = cameraSession.RecoveryActive && !cameraReducedMotion ? settings.RecoveryCameraDrop : 0f;
+            Vector3 cameraTarget = cameraOrigin + Vector3.right * pull - Vector3.up * recoveryDrop;
+            cameraPresentation.Step(worldCamera.transform.localPosition, cameraTarget, rider.localPosition.x,
                 courseFallSpeed > 0f ? rider.localPosition.y : courseJumpBase, referenceFieldOfView,
                 Mathf.InverseLerp(settings.InitialSpeed, settings.CruiseSpeed, pace), cameraReducedMotion,
                 cameraBoostEnabled, cameraSession.BoostActive && !cameraSession.OfferPending, dt,

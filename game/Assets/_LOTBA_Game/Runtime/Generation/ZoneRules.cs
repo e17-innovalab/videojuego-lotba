@@ -22,6 +22,8 @@ namespace Lotba.Game
         [SerializeField] private EncounterProfile encounterProfile;
         [SerializeField, Tooltip("Set opcional de buses/containers reservado para encuentros aéreos durante recuperación.")]
         private ObstacleSet recoveryAerialSet;
+        [SerializeField] private ObstacleDefinition recoveryContainer;
+        [SerializeField, Range(0f, 1f)] private float recoveryShortZigzagChance = .35f;
 
         [Header("Multiplicadores de intensidad")]
         [SerializeField, Min(0.1f)] private float obstacleIntensityMultiplier = 1f;
@@ -35,6 +37,8 @@ namespace Lotba.Game
         public bool AllowProfileObstacles => allowProfileObstacles;
         public EncounterProfile EncounterProfile => encounterProfile;
         public ObstacleSet RecoveryAerialSet => recoveryAerialSet;
+        public ObstacleDefinition RecoveryContainer => recoveryContainer;
+        public float RecoveryShortZigzagChance => recoveryShortZigzagChance;
         public float ObstacleIntensity => obstacleIntensityMultiplier;
         public float GemIntensity => gemIntensityMultiplier;
         public float MinimumObstacleSpacing => minimumObstacleSpacing;

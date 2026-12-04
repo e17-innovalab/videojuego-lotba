@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace Lotba.Game
 {
-    /// <summary>Presentation-only banner shown briefly when the recovery challenge begins.</summary>
+    /// <summary>Presentation-only banner shown during the recovery challenge.</summary>
     public sealed class RecoveryAnnouncementView : MonoBehaviour
     {
         public void Show()

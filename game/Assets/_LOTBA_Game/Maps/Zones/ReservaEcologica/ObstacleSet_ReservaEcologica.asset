@@ -15,4 +15,7 @@ MonoBehaviour:
   low:
   - {fileID: 11400000, guid: 8c6f276f6dcd72f4e9b9dd8eb64bfd45, type: 2}
   - {fileID: 11400000, guid: b59dd64a3b274bc40a5559c9523a8a76, type: 2}
+  - {fileID: 11400000, guid: 057b7f5f39237f946a5cff7dcb8453bb, type: 2}
   traffic: []
+  elevatedBus: {fileID: 0}
+  vehiclePatterns: 

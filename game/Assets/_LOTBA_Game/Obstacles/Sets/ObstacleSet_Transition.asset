@@ -15,7 +15,10 @@ MonoBehaviour:
   low:
   - {fileID: 11400000, guid: 8c6f276f6dcd72f4e9b9dd8eb64bfd45, type: 2}
   - {fileID: 11400000, guid: b59dd64a3b274bc40a5559c9523a8a76, type: 2}
+  - {fileID: 11400000, guid: 98da9a17eae99aa419321bcdf5e0bfbd, type: 2}
   traffic:
   - {fileID: 11400000, guid: 1f784360e902f1049bd4a5490ebf8acb, type: 2}
   - {fileID: 11400000, guid: cda91e4f7ad12a9478713b3b523632f2, type: 2}
   - {fileID: 11400000, guid: 14a1381ba78b1774bb2527d84d35c6df, type: 2}
+  elevatedBus: {fileID: 0}
+  vehiclePatterns: 

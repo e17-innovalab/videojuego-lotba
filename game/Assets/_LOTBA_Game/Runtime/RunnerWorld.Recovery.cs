@@ -30,6 +30,9 @@ namespace Lotba.Game
         private float recoveryGemTargetHeight = 1.2f;
         private bool recoveryGemResolved;
         private bool recoveryGemPreviewApproachingDestination;
+        private bool recoveryGemLandingLaneLocked;
+        private int recoveryGemDodgeLane;
+        private float nextRecoveryGemDodge;
         private System.Random recoveryGemRandom = new System.Random(2710);
 
         public void RenderRecoveryCurtain(RunSession session)
@@ -86,6 +89,9 @@ namespace Lotba.Game
                 {
                     activeRecoveryGemAttempt = session.RecoveryAttempts;
                     recoveryGemResolved = false;
+                    recoveryGemLandingLaneLocked = false;
+                    recoveryGemDodgeLane = 1;
+                    nextRecoveryGemDodge = 0f;
                     trackScheduler.NotifyRecoveryEntered(session.Distance, session.RecoveryZoneEnd,
                         settings.Transitions.recoveryExitBreathMetres);
 
@@ -96,20 +102,11 @@ namespace Lotba.Game
                             recoveryGemInstance = Instantiate(settings.RecoveryGemPrefab, transform, false);
                         }
 
-                        // Pick a lane for the golden gem
-                        int lane = recoveryGemRandom.Next(3);
-                        recoveryGemLaneX = (lane - 1) * LaneSpacing;
+                        recoveryGemLaneX = 0f;
 
                         // Position near the end of the recovery track (15 m before the end)
                         float remainingDistance = Mathf.Max(25f, (session.RecoveryChallengeEnd - session.Distance) - 15f);
                         recoveryGemTargetHeight = 1.2f;
-                        float targetWorldDistance = session.Distance + remainingDistance;
-                        if (trackScheduler.TryGetSurfaceAt(targetWorldDistance, out TraversableSurface surface, 0f) &&
-                            !surface.IsRamp && surface.HighHeight > .5f)
-                        {
-                            recoveryGemLaneX = (surface.Lane - 1) * LaneSpacing;
-                            recoveryGemTargetHeight = surface.HeightAt(targetWorldDistance) + 1.2f;
-                        }
                         recoveryGemInstance.transform.localPosition = new Vector3(recoveryGemLaneX, recoveryGemTargetHeight, remainingDistance);
                         recoveryGemInstance.ResetGem();
                         bool targetVisible = remainingDistance <= settings.RecoveryGemPreviewDistance;
@@ -121,6 +118,7 @@ namespace Lotba.Game
                             recoveryGemPreviewInstance.ResetGem();
                             recoveryGemPreviewInstance.ConfigurePursuit(rider, recoveryGemInstance.transform,
                                 settings.RecoveryGemPreviewDistance, settings.RecoveryGemChaseHeight);
+                            recoveryGemPreviewInstance.SetPursuitLane(0f);
                             recoveryGemPreviewInstance.PlayIntro();
                             recoveryGemPreviewApproachingDestination = false;
                         }
@@ -142,15 +140,24 @@ namespace Lotba.Game
 
             Vector3 currentPos = recoveryGemInstance.transform.localPosition;
             float nextZ = currentPos.z - travel;
+            float approachDistance = settings.RecoveryGemPreviewDistance;
+            if (!recoveryGemLandingLaneLocked && nextZ <= approachDistance)
+            {
+                int riderLane = Mathf.Clamp(Mathf.RoundToInt(step.EndX / LaneSpacing) + 1, 0, 2);
+                int lane = (riderLane + 1 + recoveryGemRandom.Next(2)) % 3;
+                recoveryGemLaneX = (lane - 1) * LaneSpacing;
+                recoveryGemLandingLaneLocked = true;
+            }
 
             if (recoveryGemPreviewInstance != null && recoveryGemPreviewInstance.gameObject.activeSelf)
             {
-                if (nextZ <= settings.RecoveryGemPreviewDistance)
+                if (nextZ <= approachDistance)
                 {
                     recoveryGemInstance.transform.localPosition = new Vector3(recoveryGemLaneX, recoveryGemTargetHeight, nextZ);
                     if (!recoveryGemPreviewApproachingDestination)
                     {
-                        recoveryGemPreviewInstance.BeginFinalApproach();
+                        float timeToGem = Mathf.Max(0f, nextZ) / Mathf.Max(1f, session.Speed);
+                        recoveryGemPreviewInstance.BeginFinalApproach(timeToGem * .6f);
                         recoveryGemPreviewApproachingDestination = true;
                     }
                     recoveryGemPreviewInstance.Step(dt, session.Elapsed);
@@ -162,6 +169,13 @@ namespace Lotba.Game
                 }
                 else
                 {
+                    if (nextZ <= approachDistance + settings.RecoveryGemDodgeLeadMetres &&
+                        session.Elapsed >= nextRecoveryGemDodge)
+                    {
+                        recoveryGemDodgeLane = (recoveryGemDodgeLane + 1 + recoveryGemRandom.Next(2)) % 3;
+                        nextRecoveryGemDodge = session.Elapsed + settings.RecoveryGemDodgeIntervalSeconds;
+                        recoveryGemPreviewInstance.SetPursuitLane((recoveryGemDodgeLane - 1) * LaneSpacing);
+                    }
                     recoveryGemPreviewInstance.Step(dt, session.Elapsed);
                 }
             }

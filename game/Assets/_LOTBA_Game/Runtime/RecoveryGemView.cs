@@ -49,6 +49,17 @@ namespace Lotba.Game
         private Vector3 finalPursuitOffset;
         private Vector3 finalDestinationPosition;
         private Vector3 worldPursuitPosition;
+        private float pursuitLaneX;
+        private float displayedPursuitLaneX;
+        private bool useTrackLane;
+        private float activeDestinationBlendDuration;
+
+        public void SetPursuitLane(float localX)
+        {
+            if (!useTrackLane) displayedPursuitLaneX = localX;
+            useTrackLane = true;
+            pursuitLaneX = localX;
+        }
 
         public bool IsCollected => collected;
         public bool IsAnimating => introActive || destinationBlendActive;
@@ -138,19 +149,21 @@ namespace Lotba.Game
             }
         }
 
-        public void BeginFinalApproach()
+        public void BeginFinalApproach(float maxDuration = float.PositiveInfinity)
         {
             if (atDestination || destinationBlendActive) return;
             introActive = false;
             destinationBlendElapsed = 0f;
             destinationBlendStart = transform.position;
             worldPursuitPosition = destinationBlendStart;
-            destinationBlendActive = destinationBlendDuration > 0f;
+            activeDestinationBlendDuration = Mathf.Min(destinationBlendDuration, maxDuration);
+            destinationBlendActive = activeDestinationBlendDuration > 0f;
             if (!destinationBlendActive) SnapToDestination();
         }
 
         public void ResetGem()
         {
+            useTrackLane = false;
             collected = false;
             atDestination = false;
             introActive = false;
@@ -191,6 +204,7 @@ namespace Lotba.Game
         {
             if (collected) return;
             dt = Mathf.Max(0f, dt);
+            displayedPursuitLaneX = Mathf.Lerp(displayedPursuitLaneX, pursuitLaneX, 1f - Mathf.Exp(-13f * dt));
             spinAngle = Mathf.Repeat(spinAngle + spinSpeed * dt, 360f);
 
             if (introActive)
@@ -209,7 +223,7 @@ namespace Lotba.Game
             if (destinationBlendActive)
             {
                 destinationBlendElapsed += dt;
-                if (destinationBlendElapsed >= destinationBlendDuration)
+                if (destinationBlendElapsed >= activeDestinationBlendDuration)
                 {
                     destinationBlendActive = false;
                     atDestination = true;
@@ -235,7 +249,7 @@ namespace Lotba.Game
             if (collected) return;
             if (destinationBlendActive)
             {
-                float t = Mathf.Clamp01(destinationBlendElapsed / destinationBlendDuration);
+                float t = Mathf.Clamp01(destinationBlendElapsed / activeDestinationBlendDuration);
                 Vector3 target = GetDestinationPosition();
                 transform.position = Vector3.Lerp(destinationBlendStart, target, Mathf.SmoothStep(0f, 1f, t));
                 finalDestinationPosition = target;
@@ -261,6 +275,12 @@ namespace Lotba.Game
                 // Anchor the gem in world space after the intro. The child keeps floating,
                 // but player motion no longer moves the pursuit preview with it.
                 transform.position = worldPursuitPosition;
+            }
+            if (useTrackLane && !introActive && !destinationBlendActive && !atDestination)
+            {
+                Vector3 position = transform.localPosition;
+                position.x = displayedPursuitLaneX;
+                transform.localPosition = position;
             }
             previousX = currentX;
         }

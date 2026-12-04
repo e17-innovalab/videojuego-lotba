@@ -23,10 +23,10 @@ MonoBehaviour:
   longVehicleChance: 0.4
   threeBusRampChance: 0.35
   roofJumpExitChance: 0.4
-  recoveryAerialEncounterChance: 0.65
-  recoveryAerialInterval: 105
-  recoveryAerialStartDelay: 75
-  recoveryBusJumpChance: 0.55
+  recoveryAerialEncounterChance: 0.85
+  recoveryAerialInterval: 80
+  recoveryAerialStartDelay: 60
+  recoveryBusJumpChance: 0.85
   recoveryAdvancedBusJumpChance: 0.9
   recoveryAdvancedThreeBusRampChance: 0.55
   recoveryAdvancedReactionSeconds: 0.34
@@ -61,7 +61,7 @@ MonoBehaviour:
   singleBlockerWeight: 0.15
   corridorGateWeight: 0.2
   slalomWeight: 0.65
-  hurdleChance: 0
+  hurdleChance: 0.4
   containerGateObstacle: {fileID: 0}
   containerGateChance: 0
   guidedContainerGateChance: 0

@@ -15,28 +15,11 @@ MonoBehaviour:
   low:
   - {fileID: 11400000, guid: 8c6f276f6dcd72f4e9b9dd8eb64bfd45, type: 2}
   - {fileID: 11400000, guid: b59dd64a3b274bc40a5559c9523a8a76, type: 2}
+  - {fileID: 11400000, guid: 98da9a17eae99aa419321bcdf5e0bfbd, type: 2}
   traffic:
   - {fileID: 11400000, guid: fdca24415f194ca2a0f9ce3bae5e5b68, type: 2}
   - {fileID: 11400000, guid: 36037f3240a446f1801f99f66b446261, type: 2}
   - {fileID: 11400000, guid: d275692ef81d4948a5aee8d608f6c951, type: 2}
   - {fileID: 11400000, guid: 43eee7099d78418eb5b4d6adcf36c4fd, type: 2}
   elevatedBus: {fileID: 11400000, guid: 43eee7099d78418eb5b4d6adcf36c4fd, type: 2}
-  vehiclePatterns:
-  - 0
-  - 10
-  - 3
-  - 4
-  - 2
-  - 7
-  - 8
-  - 5
-  - 6
-  - 1
-  - 10
-  - 9
-  - 6
-  - 11
-  - 12
-  - 13
-  - 14
-  - 15
+  vehiclePatterns: 000000000a00000003000000040000000200000007000000080000000500000006000000010000000a00000009000000060000000b0000000c0000000d0000000e0000000f000000

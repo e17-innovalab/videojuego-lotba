@@ -58,7 +58,7 @@ namespace Lotba.Game
                 recoveryViewSession = session; previousRecoveryOutcome = null; recoveryResultUntil = 0f;
                 previousCollisions = 0; collisionLossUntil = 0f;
             }
-            bool showRecoveryAnnouncement = session.RecoveryActive;
+            bool showRecoveryAnnouncement = session.RecoveryActive && running;
             if (recoveryAnnouncementView != null)
             {
                 if (showRecoveryAnnouncement)
@@ -115,13 +115,8 @@ namespace Lotba.Game
                 collisionCopy = "Perdiste " + Resources(session.LastCollisionLoss.Points, session.LastCollisionLoss.Gems);
             }
             bool showLoss = Time.unscaledTime < collisionLossUntil && session.LastCollisionLoss.Any;
-            string status = session.RecoveryActive ? "RECUPERO · Esquivá obstáculos y agarrá la gema dorada al final"
-                : session.RecoveryOutcome == "succeeded" ? "¡Gema dorada capturada! Recuperaste lo perdido"
-                : session.RecoveryOutcome == "failed" ? "No alcanzaste la gema dorada. Podés seguir o frenar."
-                : null;
-            if (showLoss && !result) status = collisionCopy;
-            transitionView.Status(running && !session.OfferPending && !showRecoveryAnnouncement &&
-                (session.RecoveryActive || result || showLoss), status);
+            transitionView.Status(running && !session.OfferPending && !session.RecoveryActive &&
+                !result && showLoss, collisionCopy);
         }
 
         private void RenderDecisionCountdown(bool running)

@@ -92,8 +92,14 @@ namespace Lotba.Game
         [SerializeField] private RecoveryGemView recoveryGemPrefab;
         public RecoveryGemView RecoveryGemPrefab => recoveryGemPrefab;
         [SerializeField, Min(10f), Tooltip("Distancia visible de la señal dorada; la gema real toma el relevo aquí sin alterar el final del recupero.")]
-        private float recoveryGemPreviewDistance = 60f;
+        private float recoveryGemPreviewDistance = 40f;
         public float RecoveryGemPreviewDistance => Mathf.Max(10f, recoveryGemPreviewDistance);
+        [SerializeField, Min(0f)] private float recoveryGemDodgeLeadMetres = 60f;
+        public float RecoveryGemDodgeLeadMetres => recoveryGemDodgeLeadMetres;
+        [SerializeField, Min(.1f)] private float recoveryGemDodgeIntervalSeconds = .24f;
+        public float RecoveryGemDodgeIntervalSeconds => Mathf.Max(.1f, recoveryGemDodgeIntervalSeconds);
+        [SerializeField, Min(0f)] private float recoveryCameraDrop = .75f;
+        public float RecoveryCameraDrop => recoveryCameraDrop;
         [SerializeField, Min(0f), Tooltip("Altura de persecución de la señal dorada antes de que baje hasta la gema recolectable.")]
         private float recoveryGemChaseHeight = 6f;
         public float RecoveryGemChaseHeight => Mathf.Max(0f, recoveryGemChaseHeight);
