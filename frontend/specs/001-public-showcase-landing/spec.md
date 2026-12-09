@@ -204,3 +204,13 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 
 - **Despliegue objetivo:** Render Static Site (`Branch: main`, `Root Directory: frontend`, `Build Command: npm ci && npm run build`, `Publish Directory: dist`, `Auto-Deploy: habilitado`, `Rewrite: /* -> /index.html`).
 - **Pendientes para v1.1:** Trailer oficial proporcionado por Manny, capturas reales in-game del videojuego y sustitución de los placeholders audiovisuales en `showcaseConfig.ts`, manteniendo intacto Analytics DEMO y todas las funcionalidades aprobadas.
+
+---
+
+## 11. Auditoría de Seguridad v1.0.1 (`fix/frontend-security-audit`)
+
+- **Diagnóstico inicial (`npm audit --omit=dev` vs `npm audit`):**
+  - Dependencias productivas (`--omit=dev`): **`0` vulnerabilidades** (el bundle estático `dist/` servido en Render no contenía paquetes afectados).
+  - Dependencias de desarrollo (`devDependencies` vía `vitest@3.2.7`): **3 vulnerabilidades** (1 moderada en `@vitest/mocker` ≤ 4.1.11: `GHSA-82fw-gwwq-j7x9`, `GHSA-qxg6-89mg-rqv8`; y 2 críticas en `tinypool` ≤ 2.1.1: `GHSA-5gmw-xhrv-c9v3`, `GHSA-85c8-ppgw-ccpr`).
+- **Corrección mínima compatible:** Actualización dirigida de `vitest` de `^3.0.5` (`3.2.7`) a `^5.1.2` (`5.1.2`, compatible con `vite@6.4.6`), actualizando `@vitest/mocker` a `5.1.2` y eliminando `tinypool@1.1.1` del árbol de dependencias.
+- **Resultado posterior:** `npm audit` → **`0` vulnerabilidades**; `npm audit --omit=dev` → **`0` vulnerabilidades**.
