@@ -34,11 +34,7 @@ export const showcaseConfig: ShowcaseConfig = {
 };
 
 /**
- * Official Frená a Tiempo logo, transparent variant.
- * Derived 1:1 from game/Assets/_LOTBA_Game/Branding/Android Icons/Foreground-432.png by
- * removing ONLY the flat square app-icon background and the adaptive-icon safe-zone margin
- * (the logo's own black outline, colors and shapes are untouched). Tightly cropped so the
- * rendered height equals the visible logo height.
+ * Official horizontal Frená a Tiempo logo (transparent RGBA, 942×446).
  */
 export const BRAND_LOGO_SRC = '/assets/branding/frena-a-tiempo-logo-transparent.png';
 

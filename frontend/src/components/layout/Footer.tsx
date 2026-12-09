@@ -13,9 +13,9 @@ export function Footer() {
               <img
                 src={BRAND_LOGO_SRC}
                 alt="Frená a Tiempo — Identidad oficial del videojuego"
-                width={220}
-                height={201}
-                className="h-20 w-auto object-contain"
+                width={942}
+                height={446}
+                className="h-16 w-auto object-contain"
               />
             </Link>
             <p className="max-w-md text-sm leading-relaxed text-ivory/75">

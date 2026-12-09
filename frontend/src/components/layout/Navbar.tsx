@@ -46,9 +46,9 @@ export function Navbar() {
           <img
             src={BRAND_LOGO_SRC}
             alt="Logo oficial de Frená a Tiempo"
-            width={220}
-            height={201}
-            className="h-12 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.03] lg:h-[62px]"
+            width={942}
+            height={446}
+            className="h-12 w-auto object-contain transition-transform duration-200 group-hover:scale-[1.03] lg:h-[60px]"
           />
           <span className="hidden rounded border border-chrono-yellow/40 bg-chrono-yellow/10 px-2 py-0.5 font-display text-xs font-extrabold tracking-widest uppercase text-chrono-yellow xl:inline-block">
             {currentRouteMeta.routeStageLabel}

@@ -17,8 +17,8 @@ test.describe('Frená a Tiempo — Jerarquía visual del Hero y Navbar', () => {
     expect(box!.height).toBeGreaterThanOrEqual(min);
     expect(box!.height).toBeLessThanOrEqual(max);
 
-    // Original proportions preserved (220×201 source)
-    expect(Math.abs(box!.width / box!.height - 220 / 201)).toBeLessThan(0.03);
+    // Original proportions preserved (942×446 source)
+    expect(Math.abs(box!.width / box!.height - 942 / 446)).toBeLessThan(0.03);
   });
 
   test('logo del Hero con ancho objetivo, sin fondo cuadrado y CTA visibles en la primera pantalla', async ({

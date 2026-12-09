@@ -36,9 +36,9 @@ export function HeroSection() {
               <img
                 src={BRAND_LOGO_SRC}
                 alt="Frená a Tiempo — Logo oficial"
-                width={220}
-                height={201}
-                className="w-[168px] shrink-0 object-contain drop-shadow-[0_0_22px_rgba(255,212,0,0.30)] sm:w-[200px] lg:w-[232px]"
+                width={942}
+                height={446}
+                className="w-[175px] shrink-0 object-contain drop-shadow-[0_0_22px_rgba(255,212,0,0.30)] sm:w-[215px] lg:w-[244px]"
               />
 
               <div className="flex flex-col items-start gap-2">
