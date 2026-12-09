@@ -1,0 +1,158 @@
+@import "tailwindcss";
+@import "@fontsource/barlow-condensed/700.css";
+@import "@fontsource/barlow-condensed/800.css";
+@import "@fontsource/barlow-condensed/900.css";
+
+/* Official SIL Open Font License 1.1 typefaces bundled from the project */
+@font-face {
+  font-family: "Archivo Local";
+  src: url("/fonts/Archivo-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Archivo Local";
+  src: url("/fonts/Archivo-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  /* Exact LotbaBrandSettings palette from Unity GameSettings */
+  --color-asphalt: #141414;
+  --color-asphalt-card: #1b1d22;
+  --color-asphalt-elevated: #23262e;
+  --color-ivory: #fefff3;
+  --color-chrono-yellow: #ffd400;
+  --color-neon-pink: #ff73cd;
+  --color-brake-green: #8eef29;
+  --color-overload-red: #fc3d24;
+
+  /* Licensed SIL OFL 1.1 web font stacks */
+  --font-display: "Barlow Condensed", "Archivo Local", system-ui, sans-serif;
+  --font-sans: "Archivo Local", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-asphalt);
+    color: var(--color-ivory);
+  }
+
+  h1,
+  h2,
+  h3,
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-chrono-yellow);
+    outline-offset: 3px;
+  }
+}
+
+/* Neo-Arcade HUD chamfered geometry inspired by button-play.png and logo-lotba-game.png */
+.arcade-chamfer {
+  clip-path: polygon(
+    18px 0,
+    100% 0,
+    100% calc(100% - 18px),
+    calc(100% - 18px) 100%,
+    0 100%,
+    0 18px
+  );
+}
+
+.arcade-chamfer-sm {
+  clip-path: polygon(
+    10px 0,
+    100% 0,
+    100% calc(100% - 10px),
+    calc(100% - 10px) 100%,
+    0 100%,
+    0 10px
+  );
+}
+
+/* Subtle urban lane perspective grid for active gameplay sections */
+.urban-track-bg {
+  background-image:
+    linear-gradient(to bottom, rgba(20, 20, 20, 0.92), rgba(20, 20, 20, 0.97)),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 212, 0, 0.05) 0px,
+      rgba(255, 212, 0, 0.05) 1px,
+      transparent 1px,
+      transparent 96px
+    ),
+    repeating-linear-gradient(
+      0deg,
+      rgba(254, 255, 243, 0.03) 0px,
+      rgba(254, 255, 243, 0.03) 1px,
+      transparent 1px,
+      transparent 64px
+    );
+}
+
+/* Kinetic speed lines that calm down under reduced motion */
+@keyframes speed-streak {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.45;
+  }
+  100% {
+    transform: translateY(220%);
+    opacity: 0;
+  }
+}
+
+.speed-line {
+  animation: speed-streak 3.4s linear infinite;
+}
+
+.speed-line-fast {
+  animation: speed-streak 2.1s linear infinite;
+}
+
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.page-transition {
+  animation: page-enter 220ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto !important;
+  }
+
+  .speed-line,
+  .speed-line-fast {
+    animation: none !important;
+    opacity: 0.12 !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
