@@ -1,7 +1,7 @@
 {
   "name": "frena-a-tiempo-frontend",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.1",
   "type": "module",
   "description": "Página pública oficial de presentación de Frená a Tiempo — Equipo 17 · innova.lab · Desafío LOTBA",
   "scripts": {

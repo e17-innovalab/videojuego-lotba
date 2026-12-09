@@ -30,7 +30,7 @@ Sitio público oficial de lanzamiento y presentación de **Frená a Tiempo**, el
 
 ## 3. Requisitos e Instalación Local
 
-Requisitos previos: **Node.js 20+** y **npm 10+**.
+Requisitos previos: **Node.js 20+** y **npm 10+** para compilación y ejecución estándar; para ejecutar la suite unitaria con **Vitest 5.1.2** se requiere **Node.js `22.12+` o `24+`** (`^22.12.0 || ^24.0.0 || >=26.0.0`).
 
 ```bash
 cd frontend
