@@ -209,8 +209,8 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 
 ## 11. Video Oficial de Presentación en el Hero (`Conocé Frená a Tiempo`)
 
-- **Reemplazo del placeholder del tráiler:** Se integró el video oficial de presentación (`https://www.youtube.com/watch?v=94LVSYI25qg`) en `src/data/showcaseConfig.ts` mediante embed de privacidad mejorada `https://www.youtube-nocookie.com/embed/94LVSYI25qg?rel=0` sin reproducción automática.
-- **Sección y estética:** Título **`Conocé Frená a Tiempo`**, reproductor responsive `16:9` con pantalla completa habilitada (`allowFullScreen`) y descripción **`Una experiencia interactiva que conecta educación, tecnología y prevención`**, conservando proporciones, alineación superior con el logo y estética Neo-Arcade Buenos Aires.
+- **Reproductor HTML5 nativo (sin YouTube):** Se integró el archivo oficial `/assets/video/frena-a-tiempo-presentacion.mp4` (`1920×1080`, H.264/AAC optimizado con `moov` `faststart` al inicio) mediante `<video controls playsInline preload="metadata">` en `src/data/showcaseConfig.ts` y `HeroSection.tsx`, eliminando el embed de YouTube para preservar la autoría colectiva del Equipo 17 sin atribución a un canal individual.
+- **Sección y estética:** Título **`Conocé Frená a Tiempo`**, reproductor responsive `16:9` con controles nativos y pantalla completa, sin autoplay y con descripción **`Una experiencia interactiva que conecta educación, tecnología y prevención`**.
 
 ---
 

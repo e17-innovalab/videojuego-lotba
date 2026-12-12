@@ -145,6 +145,7 @@ En **Render → Redirects/Rewrites**, configurar la siguiente regla para habilit
 | `/index.html` | `Cache-Control` | `no-cache` | Fuerza revalidación del HTML tras cada despliegue en `main`. |
 | `/assets/branding/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: logos e isotipos no tienen hash en el nombre de archivo. |
 | `/assets/hud/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: sprites estáticos sin hash en `public/assets/hud/`. |
+| `/assets/video/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: video oficial MP4 (`faststart`) sin hash en el nombre. |
 | `/fonts/*` | `Cache-Control` | `public, max-age=86400, must-revalidate` | Tipografías auto-hospedadas sin hash; revalidación diaria sin bloqueo permanente. |
 
 > **Nota sobre caché inmutable:** No aplicar `Cache-Control: ... immutable` de forma global sobre `/assets/*`, ya que Vite emite en `dist/assets/` tanto los bundles con hash (`index-*.js`, `index-*.css`, `barlow-condensed-*.woff2`) como los recursos sin hash copiados desde `public/assets/branding/` y `public/assets/hud/`. Mantener revalidación controlada garantiza que cualquier actualización de logos o imágenes se refleje de inmediato.

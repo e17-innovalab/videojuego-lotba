@@ -147,8 +147,10 @@ export function HeroSection() {
                   <video
                     src={showcaseConfig.trailerDirectVideoUrl}
                     controls
+                    playsInline
                     preload="metadata"
-                    className="h-full w-full object-cover"
+                    aria-label="Conocé Frená a Tiempo — Video oficial de presentación"
+                    className="h-full w-full bg-black object-contain"
                   >
                     Tu navegador no soporta reproducción de video HTML5.
                   </video>

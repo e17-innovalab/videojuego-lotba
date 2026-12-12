@@ -14,11 +14,10 @@ export const showcaseConfig: ShowcaseConfig = {
   preventiveProgramName: 'Hablar es Ganar',
   repositoryUrl: 'https://github.com/e17-innovalab/videojuego-lotba',
 
-  // Official presentation video via youtube-nocookie.com (no autoplay)
-  trailerEmbedUrl:
-    import.meta.env.VITE_TRAILER_EMBED_URL ||
-    'https://www.youtube-nocookie.com/embed/94LVSYI25qg?rel=0',
-  trailerDirectVideoUrl: import.meta.env.VITE_TRAILER_VIDEO_URL || null,
+  // Official presentation video served natively via HTML5 <video> (no YouTube / no single-author channel)
+  trailerEmbedUrl: import.meta.env.VITE_TRAILER_EMBED_URL || null,
+  trailerDirectVideoUrl:
+    import.meta.env.VITE_TRAILER_VIDEO_URL || '/assets/video/frena-a-tiempo-presentacion.mp4',
   gameplayCaptures: [],
 
   // Public Analytics DEMO only (107 synthetic sessions across 12 simulated journeys)

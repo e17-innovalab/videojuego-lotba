@@ -29,10 +29,12 @@ describe('Frená a Tiempo — Arquitectura Multipágina', () => {
       screen.getByText(/Una experiencia interactiva que conecta educación, tecnología y prevención/i)
     ).toBeInTheDocument();
 
-    const videoIframe = screen.getByTitle(/Conocé Frená a Tiempo/i);
-    expect(videoIframe).toHaveAttribute('src', expect.stringContaining('https://www.youtube-nocookie.com/embed/94LVSYI25qg'));
-    expect(videoIframe.getAttribute('src')).not.toContain('autoplay=1');
-    expect(videoIframe).toHaveAttribute('allowfullscreen');
+    const videoEl = screen.getByLabelText(/Conocé Frená a Tiempo — Video oficial de presentación/i);
+    expect(videoEl.tagName).toBe('VIDEO');
+    expect(videoEl).toHaveAttribute('src', '/assets/video/frena-a-tiempo-presentacion.mp4');
+    expect(videoEl).toHaveAttribute('controls');
+    expect(videoEl).not.toHaveAttribute('autoplay');
+    expect(container.querySelector('iframe[src*="youtube"]')).not.toBeInTheDocument();
     expect(screen.getByText(/Elegí por dónde empezar/i)).toBeInTheDocument();
     expect(screen.getByText(/Síntesis del Propósito/i)).toBeInTheDocument();
 

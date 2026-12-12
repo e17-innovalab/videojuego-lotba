@@ -40,15 +40,15 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
       page.getByText(/Una experiencia interactiva que conecta educación, tecnología y prevención/i)
     ).toBeVisible();
 
-    const heroVideoIframe = page.locator('iframe[title*="Conocé Frená a Tiempo"]');
-    await expect(heroVideoIframe).toBeVisible();
-    await expect(heroVideoIframe).toHaveAttribute(
-      'src',
-      /https:\/\/www\.youtube-nocookie\.com\/embed\/94LVSYI25qg/
-    );
-    const iframeBox = await heroVideoIframe.boundingBox();
-    expect(iframeBox).not.toBeNull();
-    expect(Math.abs(iframeBox!.width / iframeBox!.height - 16 / 9)).toBeLessThan(0.05);
+    const heroVideo = page.locator('video[aria-label*="Conocé Frená a Tiempo"]');
+    await expect(heroVideo).toBeVisible();
+    await expect(heroVideo).toHaveAttribute('src', '/assets/video/frena-a-tiempo-presentacion.mp4');
+    await expect(page.locator('iframe[src*="youtube"]')).toHaveCount(0);
+    const videoRes = await page.request.head('/assets/video/frena-a-tiempo-presentacion.mp4');
+    expect(videoRes.ok()).toBe(true);
+    const videoBox = await heroVideo.boundingBox();
+    expect(videoBox).not.toBeNull();
+    expect(Math.abs(videoBox!.width / videoBox!.height - 16 / 9)).toBeLessThan(0.05);
 
     for (const route of ROUTES_TO_CHECK.slice(1)) {
       if (isMobile) {
