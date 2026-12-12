@@ -11,7 +11,7 @@
 | Capa | Elección | Justificación |
 | --- | --- | --- |
 | **UI Runtime** | **React 19** + **TypeScript 5 (`strict: true`)** | Tipado estricto para contratos de contenido (`team`, `mechanics`, `analyticsDemo`, `showcaseConfig`) y mantenibilidad por todo el equipo. |
-| **Bundler / Dev Server** | **Vite 6** (`@vitejs/plugin-react`) | Arranque instantáneo, soporte nativo de Vercel (`dist/`), carga eficiente de fuentes `.otf`/`.ttf` y optimización de assets estáticos. |
+| **Bundler / Dev Server** | **Vite 6** (`@vitejs/plugin-react`) | Arranque instantáneo, compilación estática para **Render Static Site** (`dist/`), carga eficiente de fuentes `.ttf`/`.woff2` y optimización de assets. |
 | **Estilos y Tokens** | **Tailwind CSS v4** (`@tailwindcss/vite`) | Configuración CSS-first con `@theme` mapeando exactamente los colores de `LotbaBrandSettings` y las familias `Barlow Condensed` (`@fontsource/barlow-condensed`, `SIL OFL 1.1`, reemplazo legal web de `PPNeueCorp`) + `Archivo` (`SIL OFL 1.1`). |
 | **Iconografía complementaria** | **`lucide-react`** + **Sprites HUD originales del juego** | Combina los iconos genuinos del HUD de *Frená a Tiempo* (gemas, freno, turbo, banderas) con iconos limpios de UI web (enlaces externos, GitHub, indicadores técnicos). |
 | **Testing / Verificación** | **Vitest** + **Testing Library** + **Playwright E2E** + `tsc -b` | Verificación automatizada unitaria y E2E multi-dispositivo (desktop + mobile) de las 7 secciones, cierre obligatorio literal, cero imágenes inventadas, exclusión de URLs QA/DEV y build limpio. |
@@ -113,16 +113,17 @@ frontend/
 
 ---
 
-## 5. Configuración de Despliegue Independiente en Vercel
+## 5. Configuración de Despliegue Oficial en Render (Static Site)
 
-- **Parámetros exactos en Vercel:**
-  - **Framework Preset:** `Vite`
+- **Parámetros exactos en Render:**
+  - **Service Type:** `Static Site`
+  - **Branch:** `main`
   - **Root Directory:** `frontend`
-  - **Install Command:** `npm ci`
-  - **Build Command:** `npm run build`
-  - **Output Directory:** `dist`
-- **Variables de entorno requeridas para funcionar:** **Ninguna** (sitio 100% autónomo con configuración pública versionada en `showcaseConfig.ts`, admitiendo opcionalmente `VITE_TRAILER_URL` o `VITE_APK_DOWNLOAD_URL` si el equipo desea inyectarlas desde Vercel sin tocar código).
-- **Cabeceras en `frontend/vercel.json`:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` y caché inmutable para `/fonts/*` y `/assets/*` (sin bloquear el iframe saliente hacia `lookerstudio.google.com`).
+  - **Build Command:** `npm ci && npm run build`
+  - **Publish Directory:** `dist`
+  - **Auto-Deploy:** `On Commit` (habilitado)
+  - **Rewrite SPA:** `/*` → `/index.html` (`Action: Rewrite`)
+- **Cabeceras de seguridad y caché en Render:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Cache-Control: no-cache` en `/index.html` y caché revalidable (`must-revalidate`, **sin `immutable`**) para `/assets/branding/*`, `/assets/hud/*` y `/fonts/*` al no poseer hash en el nombre de archivo.
 
 ---
 

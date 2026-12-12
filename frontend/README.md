@@ -30,7 +30,7 @@ Sitio público oficial de lanzamiento y presentación de **Frená a Tiempo**, el
 
 ## 3. Requisitos e Instalación Local
 
-Requisitos previos: **Node.js 20+** y **npm 10+**.
+Requisitos previos: **Node.js 20+** y **npm 10+** para compilación y ejecución estándar; para ejecutar la suite unitaria con **Vitest 5.1.2** se requiere **Node.js `22.12+` o `24+`** (`^22.12.0 || ^24.0.0 || >=26.0.0`).
 
 ```bash
 cd frontend
@@ -94,7 +94,6 @@ frontend/
 │   ├── App.tsx
 │   ├── index.css
 │   └── main.tsx
-├── vercel.json                      # Headers de seguridad y caché de activos estáticos
 └── vite.config.ts
 ```
 
@@ -116,9 +115,9 @@ frontend/
 
 ---
 
-## 6. Despliegue en Render (Static Site)
+## 6. Despliegue Oficial en Render (Static Site)
 
-El frontend está preparado para publicarse como **Static Site** independiente en **Render**:
+**Render Static Site** es la plataforma oficial de despliegue del frontend, independiente del backend y de Unity:
 
 - **Service Type:** `Static Site`
 - **Repository:** `https://github.com/e17-innovalab/videojuego-lotba`
@@ -126,15 +125,26 @@ El frontend está preparado para publicarse como **Static Site** independiente e
 - **Root Directory:** `frontend`
 - **Build Command:** `npm ci && npm run build`
 - **Publish Directory:** `dist`
-- **Auto-Deploy:** `Yes` (habilitado)
+- **Auto-Deploy:** `On Commit` (habilitado; al tener `Root Directory: frontend`, cada push/merge en `main` dispara el build estático automáticamente).
 - **Variables de entorno obligatorias:** *Ninguna* (opcionalmente `VITE_TRAILER_EMBED_URL`, `VITE_TRAILER_VIDEO_URL`, `VITE_APK_DOWNLOAD_URL`, `VITE_WEBGL_PLAY_URL`).
 
 ### Regla de Rewrite obligatoria para React Router
 
-En **Render → Settings → Redirects/Rewrites**, agregar la siguiente regla para habilitar acceso directo por URL y recarga en rutas internas (`/juego`, `/proposito`, `/analytics`, `/tecnologia`, `/equipo`):
+En **Render → Redirects/Rewrites**, configurar la siguiente regla para habilitar acceso directo por URL y recarga en rutas internas (`/juego`, `/proposito`, `/analytics`, `/tecnologia`, `/equipo`):
 
 | Source | Destination | Action |
 | --- | --- | --- |
 | `/*` | `/index.html` | `Rewrite` |
 
-*(Alternativamente, el archivo `vercel.json` ya incluye la regla equivalente de `rewrites` para despliegues en Vercel).*
+### Reglas de Seguridad y Caché en Render (`Settings → Headers`)
+
+| Path | Header | Value | Criterio técnico |
+| --- | --- | --- | --- |
+| `/*` | `X-Content-Type-Options` | `nosniff` | Previene *MIME sniffing*. |
+| `/*` | `Referrer-Policy` | `strict-origin-when-cross-origin` | Protege privacidad en enlaces salientes y embeds. |
+| `/index.html` | `Cache-Control` | `no-cache` | Fuerza revalidación del HTML tras cada despliegue en `main`. |
+| `/assets/branding/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: logos e isotipos no tienen hash en el nombre de archivo. |
+| `/assets/hud/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: sprites estáticos sin hash en `public/assets/hud/`. |
+| `/fonts/*` | `Cache-Control` | `public, max-age=86400, must-revalidate` | Tipografías auto-hospedadas sin hash; revalidación diaria sin bloqueo permanente. |
+
+> **Nota sobre caché inmutable:** No aplicar `Cache-Control: ... immutable` de forma global sobre `/assets/*`, ya que Vite emite en `dist/assets/` tanto los bundles con hash (`index-*.js`, `index-*.css`, `barlow-condensed-*.woff2`) como los recursos sin hash copiados desde `public/assets/branding/` y `public/assets/hud/`. Mantener revalidación controlada garantiza que cualquier actualización de logos o imágenes se refleje de inmediato.
