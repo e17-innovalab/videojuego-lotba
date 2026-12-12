@@ -35,8 +35,20 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
     await page.goto('/');
     await expect(page.locator('h1')).toContainText('Corré por Buenos Aires');
     await expect(page.getByText(/Reserva Ecológica → Humedales · Runner 3D/i)).toBeVisible();
-    await expect(page.getByText(/Salida: Reserva Ecológica/i)).toBeVisible();
-    await expect(page.getByText(/Desafío Final: Humedales/i)).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Conocé Frená a Tiempo/i })).toBeVisible();
+    await expect(
+      page.getByText(/Una experiencia interactiva que conecta educación, tecnología y prevención/i)
+    ).toBeVisible();
+
+    const heroVideoIframe = page.locator('iframe[title*="Conocé Frená a Tiempo"]');
+    await expect(heroVideoIframe).toBeVisible();
+    await expect(heroVideoIframe).toHaveAttribute(
+      'src',
+      /https:\/\/www\.youtube-nocookie\.com\/embed\/94LVSYI25qg/
+    );
+    const iframeBox = await heroVideoIframe.boundingBox();
+    expect(iframeBox).not.toBeNull();
+    expect(Math.abs(iframeBox!.width / iframeBox!.height - 16 / 9)).toBeLessThan(0.05);
 
     for (const route of ROUTES_TO_CHECK.slice(1)) {
       if (isMobile) {

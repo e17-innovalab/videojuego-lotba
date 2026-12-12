@@ -203,4 +203,11 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 ## 10. Release 1.0 y Pendientes para Próxima Versión
 
 - **Despliegue objetivo:** Render Static Site (`Branch: main`, `Root Directory: frontend`, `Build Command: npm ci && npm run build`, `Publish Directory: dist`, `Auto-Deploy: habilitado`, `Rewrite: /* -> /index.html`).
-- **Pendientes para v1.1:** Trailer oficial proporcionado por Manny, capturas reales in-game del videojuego y sustitución de los placeholders audiovisuales en `showcaseConfig.ts`, manteniendo intacto Analytics DEMO y todas las funcionalidades aprobadas.
+- **Pendientes para v1.1:** Capturas reales in-game del videojuego y perfiles definitivos autorizados del Equipo 17 en `src/data/team.ts`, manteniendo intacto Analytics DEMO y todas las funcionalidades aprobadas.
+
+---
+
+## 11. Video Oficial de Presentación en el Hero (`Conocé Frená a Tiempo`)
+
+- **Reemplazo del placeholder del tráiler:** Se integró el video oficial de presentación (`https://www.youtube.com/watch?v=94LVSYI25qg`) en `src/data/showcaseConfig.ts` mediante embed de privacidad mejorada `https://www.youtube-nocookie.com/embed/94LVSYI25qg?rel=0` sin reproducción automática.
+- **Sección y estética:** Título **`Conocé Frená a Tiempo`**, reproductor responsive `16:9` con pantalla completa habilitada (`allowFullScreen`) y descripción **`Una experiencia interactiva que conecta educación, tecnología y prevención`**, conservando proporciones, alineación superior con el logo y estética Neo-Arcade Buenos Aires.

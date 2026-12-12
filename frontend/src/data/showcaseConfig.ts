@@ -14,8 +14,10 @@ export const showcaseConfig: ShowcaseConfig = {
   preventiveProgramName: 'Hablar es Ganar',
   repositoryUrl: 'https://github.com/e17-innovalab/videojuego-lotba',
 
-  // Media slots prepared for final cut without inventing fake gameplay images
-  trailerEmbedUrl: import.meta.env.VITE_TRAILER_EMBED_URL || null,
+  // Official presentation video via youtube-nocookie.com (no autoplay)
+  trailerEmbedUrl:
+    import.meta.env.VITE_TRAILER_EMBED_URL ||
+    'https://www.youtube-nocookie.com/embed/94LVSYI25qg?rel=0',
   trailerDirectVideoUrl: import.meta.env.VITE_TRAILER_VIDEO_URL || null,
   gameplayCaptures: [],
 

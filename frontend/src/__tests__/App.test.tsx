@@ -24,8 +24,15 @@ describe('Frená a Tiempo — Arquitectura Multipágina', () => {
     expect(screen.getByRole('navigation', { name: /navegación principal/i })).toBeInTheDocument();
     expect(container.querySelector('#inicio')).toBeInTheDocument();
     expect(screen.getByText(/Reserva Ecológica → Humedales · Runner 3D/i)).toBeInTheDocument();
-    expect(screen.getByText(/Salida: Reserva Ecológica/i)).toBeInTheDocument();
-    expect(screen.getByText(/Desafío Final: Humedales/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Conocé Frená a Tiempo/i })).toBeInTheDocument();
+    expect(
+      screen.getByText(/Una experiencia interactiva que conecta educación, tecnología y prevención/i)
+    ).toBeInTheDocument();
+
+    const videoIframe = screen.getByTitle(/Conocé Frená a Tiempo/i);
+    expect(videoIframe).toHaveAttribute('src', expect.stringContaining('https://www.youtube-nocookie.com/embed/94LVSYI25qg'));
+    expect(videoIframe.getAttribute('src')).not.toContain('autoplay=1');
+    expect(videoIframe).toHaveAttribute('allowfullscreen');
     expect(screen.getByText(/Elegí por dónde empezar/i)).toBeInTheDocument();
     expect(screen.getByText(/Síntesis del Propósito/i)).toBeInTheDocument();
 

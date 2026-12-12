@@ -66,6 +66,7 @@ test.describe('Frená a Tiempo — Jerarquía visual del Hero y Navbar', () => {
       const trailerCol = await page.getByTestId('hero-trailer-col').boundingBox();
       expect(trailerCol).not.toBeNull();
       expect(Math.abs(trailerCol!.y - logoBox!.y)).toBeLessThanOrEqual(8);
+      await expect(page.getByRole('heading', { name: /Conocé Frená a Tiempo/i })).toBeVisible();
     }
   });
 });

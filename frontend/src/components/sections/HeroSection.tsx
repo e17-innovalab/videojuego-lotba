@@ -1,11 +1,9 @@
-import { useState } from 'react';
 import { ArrowDownRight, BarChart3, Film, Gauge, MapPin, Play } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BRAND_LOGO_SRC, showcaseConfig } from '../../data/showcaseConfig';
 import { ArcadeCard } from '../ui/ArcadeCard';
 
 export function HeroSection() {
-  const [showEmbedPlayer, setShowEmbedPlayer] = useState(false);
   const hasTrailer = Boolean(showcaseConfig.trailerDirectVideoUrl || showcaseConfig.trailerEmbedUrl);
 
   return (
@@ -129,15 +127,15 @@ export function HeroSection() {
             </dl>
           </div>
 
-          {/* Right Column: Official Trailer & Authentic HUD Stage (aligned to top of Hero logo) */}
+          {/* Right Column: Official Video & Authentic HUD Stage (aligned to top of Hero logo) */}
           <div data-testid="hero-trailer-col" className="lg:col-span-6">
             <ArcadeCard accent="yellow" className="p-4 sm:p-5">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="inline-block h-2.5 w-2.5 rounded-full bg-brake-green" aria-hidden="true" />
-                  <span className="font-display text-xs font-extrabold tracking-widest uppercase text-chrono-yellow">
-                    {hasTrailer ? 'Trailer Oficial · Gameplay' : 'Escenario Oficial · Trailer en Integración'}
-                  </span>
+                  <h2 className="font-display text-sm font-extrabold tracking-widest uppercase text-chrono-yellow sm:text-base">
+                    {hasTrailer ? 'Conocé Frená a Tiempo' : 'Escenario Oficial · Trailer en Integración'}
+                  </h2>
                 </div>
                 <span className="rounded bg-asphalt-elevated px-2.5 py-0.5 font-mono text-[11px] text-ivory/70">
                   UNITY 6 · ANDROID 3D
@@ -155,13 +153,14 @@ export function HeroSection() {
                     Tu navegador no soporta reproducción de video HTML5.
                   </video>
                 </div>
-              ) : showcaseConfig.trailerEmbedUrl && showEmbedPlayer ? (
+              ) : showcaseConfig.trailerEmbedUrl ? (
                 <div className="aspect-video w-full overflow-hidden rounded border border-ivory/15 bg-black">
                   <iframe
                     src={showcaseConfig.trailerEmbedUrl}
-                    title="Trailer oficial de Frená a Tiempo"
+                    title="Conocé Frená a Tiempo — Video oficial de presentación"
                     loading="lazy"
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                    allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                     allowFullScreen
                     className="h-full w-full border-0"
                   />
@@ -202,28 +201,15 @@ export function HeroSection() {
                         aria-hidden="true"
                         className="h-14 w-14 object-contain opacity-25 sm:h-16 sm:w-16"
                       />
-                      {showcaseConfig.trailerEmbedUrl ? (
-                        <button
-                          type="button"
-                          onClick={() => setShowEmbedPlayer(true)}
-                          className="absolute inline-flex items-center gap-2 rounded-full bg-chrono-yellow px-5 py-2 font-display text-sm font-black tracking-wider uppercase text-asphalt shadow-lg hover:bg-ivory"
-                        >
-                          <Play className="h-4 w-4 fill-current" aria-hidden="true" />
-                          Reproducir Trailer
-                        </button>
-                      ) : (
-                        <img
-                          src="/assets/branding/button-play.png"
-                          alt="Iconografía original de inicio de Frená a Tiempo"
-                          className="absolute h-9 w-auto object-contain drop-shadow sm:h-10"
-                        />
-                      )}
+                      <img
+                        src="/assets/branding/button-play.png"
+                        alt="Iconografía original de inicio de Frená a Tiempo"
+                        className="absolute h-9 w-auto object-contain drop-shadow sm:h-10"
+                      />
                     </div>
 
                     <p className="font-display text-base font-extrabold tracking-wider uppercase text-ivory sm:text-lg">
-                      {showcaseConfig.trailerEmbedUrl
-                        ? 'Trailer Oficial Listo para Reproducir'
-                        : 'Espacio Preparado para el Trailer Oficial'}
+                      Espacio Preparado para el Trailer Oficial
                     </p>
                     <p className="mt-0.5 max-w-md text-xs leading-snug text-ivory/70">
                       Componente listo para integrar el corte definitivo capturado desde Unity 6, utilizando
@@ -248,12 +234,12 @@ export function HeroSection() {
                 </div>
               )}
 
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ivory/65">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ivory/80">
                 <span className="inline-flex items-center gap-1.5">
-                  <Film className="h-3.5 w-3.5 text-chrono-yellow" aria-hidden="true" />
-                  Activos visuales auténticos exportados del proyecto Unity
+                  <Film className="h-3.5 w-3.5 shrink-0 text-chrono-yellow" aria-hidden="true" />
+                  Una experiencia interactiva que conecta educación, tecnología y prevención
                 </span>
-                <span>Desafío impulsado por LOTBA</span>
+                <span className="text-ivory/60">Desafío impulsado por LOTBA</span>
               </div>
             </ArcadeCard>
           </div>
