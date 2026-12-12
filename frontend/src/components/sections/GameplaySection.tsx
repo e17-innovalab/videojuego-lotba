@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Camera, Gauge, Hand, RotateCcw, ShieldAlert } from 'lucide-react';
+import { Gauge, Hand, RotateCcw } from 'lucide-react';
 import { GAME_ENDINGS, GAME_MECHANICS, ROUTE_STOPS } from '../../data/mechanics';
 import { showcaseConfig } from '../../data/showcaseConfig';
 import { ArcadeCard } from '../ui/ArcadeCard';
 import { SectionHeading } from '../ui/SectionHeading';
+import { GameplayGallery } from './GameplayGallery';
 
 export function GameplaySection() {
   const [selectedMechanicId, setSelectedMechanicId] = useState<string>(GAME_MECHANICS[0].id);
@@ -47,6 +48,24 @@ export function GameplaySection() {
           description="Cada etapa del recorrido traduce una tensión real: sumar gemas en racha, rozar el peligro por una gema rosa, decidir si acelerás en cada transición o elegir frenar a tiempo antes o durante el desafío final en Humedales."
           accent="pink"
         />
+
+        {/* 0. Official Retro 16-bit Promotional Cover (un-cropped, no overlaid text on artwork) */}
+        <figure className="mt-10">
+          <div className="mx-auto max-w-4xl overflow-hidden rounded-xl border-2 border-chrono-yellow/45 bg-asphalt-card p-2 shadow-[0_18px_45px_rgba(0,0,0,0.45)] sm:p-3">
+            <img
+              src={showcaseConfig.gameplayCover.imageUrl}
+              alt={showcaseConfig.gameplayCover.alt}
+              width={showcaseConfig.gameplayCover.width}
+              height={showcaseConfig.gameplayCover.height}
+              loading="eager"
+              fetchPriority="high"
+              className="aspect-[1024/819] w-full rounded-lg object-contain"
+            />
+          </div>
+          <figcaption className="mt-2.5 text-center font-mono text-xs text-ivory/65">
+            {showcaseConfig.gameplayCover.caption}
+          </figcaption>
+        </figure>
 
         {/* 1. Complete Unity Route Thread */}
         <div className="mt-12">
@@ -328,59 +347,8 @@ export function GameplaySection() {
           </div>
         </div>
 
-        {/* 4. Prepared Slot for Real Gameplay Captures (no invented images) */}
-        <div className="mt-12">
-          {showcaseConfig.gameplayCaptures.length > 0 ? (
-            <div>
-              <h3 className="mb-4 font-display text-xl font-extrabold tracking-wider uppercase text-chrono-yellow">
-                Capturas Oficiales en Pista
-              </h3>
-              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {showcaseConfig.gameplayCaptures.map((capture) => (
-                  <ArcadeCard key={capture.id} accent="yellow" as="article" className="overflow-hidden">
-                    <img
-                      src={capture.imageUrl}
-                      alt={`${capture.title} — ${capture.zone}`}
-                      loading="lazy"
-                      className="aspect-video w-full object-cover"
-                    />
-                    <div className="p-4">
-                      <span className="font-mono text-[11px] font-bold uppercase text-chrono-yellow">
-                        {capture.zone}
-                      </span>
-                      <h4 className="font-display text-lg font-extrabold uppercase text-ivory">
-                        {capture.title}
-                      </h4>
-                      <p className="mt-1 text-xs text-ivory/75">{capture.caption}</p>
-                    </div>
-                  </ArcadeCard>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded border border-dashed border-ivory/20 bg-asphalt-card/65 p-5 sm:flex sm:items-center sm:justify-between sm:gap-6">
-              <div className="flex items-start gap-3.5">
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded border border-chrono-yellow/40 bg-chrono-yellow/10 text-chrono-yellow">
-                  <Camera className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="font-display text-base font-extrabold tracking-wider uppercase text-ivory">
-                    Galería preparada para capturas definitivas in-game
-                  </h3>
-                  <p className="mt-0.5 text-xs leading-relaxed text-ivory/70">
-                    Para preservar total fidelidad con la versión Unity del Equipo 17, este módulo solo renderiza
-                    capturas reales verificadas al incorporarse en <code className="text-chrono-yellow">showcaseConfig.ts</code>,
-                    sin emplear imágenes ilustrativas ni material genérico.
-                  </p>
-                </div>
-              </div>
-              <span className="mt-3 inline-flex shrink-0 items-center gap-1.5 rounded bg-asphalt-elevated px-3 py-1.5 font-mono text-[11px] text-ivory/70 sm:mt-0">
-                <ShieldAlert className="h-3.5 w-3.5 text-brake-green" aria-hidden="true" />
-                Fidelidad 100% in-game
-              </span>
-            </div>
-          )}
-        </div>
+        {/* 4. Official In-Game Captures Gallery */}
+        <GameplayGallery captures={showcaseConfig.gameplayCaptures} />
       </div>
     </section>
   );

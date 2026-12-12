@@ -5,7 +5,18 @@ export interface GameplayCapture {
   title: string;
   zone: string;
   caption: string;
+  alt: string;
   imageUrl: string;
+  width: number;
+  height: number;
+}
+
+export interface GameplayCover {
+  imageUrl: string;
+  alt: string;
+  caption: string;
+  width: number;
+  height: number;
 }
 
 export interface ShowcaseConfig {
@@ -20,7 +31,9 @@ export interface ShowcaseConfig {
   trailerEmbedUrl: string | null;
   /** Optional direct video file URL (.mp4 / .webm) if hosted statically. */
   trailerDirectVideoUrl: string | null;
-  /** Real gameplay screenshots only. Empty array renders no synthetic/placeholder screenshots. */
+  /** Promotional 16-bit cover art (distinct from real gameplay captures). */
+  gameplayCover: GameplayCover;
+  /** Real gameplay screenshots only. */
   gameplayCaptures: GameplayCapture[];
   /** Official public DEMO dashboard URL (100% synthetic/fictitious dataset). */
   analyticsDemoExternalUrl: string;

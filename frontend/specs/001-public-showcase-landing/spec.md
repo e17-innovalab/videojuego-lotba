@@ -214,6 +214,24 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 
 ---
 
+## 14. Portada Promocional Retro 16-bit y Galería Oficial en `/juego` (`feat/frontend-gameplay-gallery`)
+
+- **Activos optimizados en WebP (`public/assets/captures/`):**
+  - Portada promocional: `game-cover.webp` (arte retro 16-bit sin recortar logos institucionales ni superponer texto sobre la ilustración, identificada discretamente como *arte promocional*, con carga prioritaria `fetchPriority="high"`).
+  - 6 capturas reales verticales en orden narrativo:
+    1. `game-menu.webp` — *Comenzá tu recorrido: menú principal.*
+    2. `game-reserva.webp` — *Explorá Buenos Aires: Reserva Ecológica.*
+    3. `game-decisiones.webp` — *Elegí tu ritmo: decisiones y oportunidades de recuperación.*
+    4. `game-obelisco.webp` — *Atravesá la ciudad: recorrido por el Obelisco.*
+    5. `game-recompensas.webp` — *Enfrentá nuevos desafíos: gemas y multiplicadores.*
+    6. `game-prevencion.webp` — *Hablar es ganar: mensaje de prevención.*
+- **Componente reutilizable `GameplayGallery`:**
+  - Marcos de smartphone oscuros y discretos (sin marcas comerciales de consolas), conservando proporción vertical original sin deformación ni recorte, con `loading="lazy"`, `width`/`height` explícitos y respeto de `prefers-reduced-motion`.
+  - Distribución responsive: 4 capturas visibles en escritorio, 2 capturas visibles en tablet y carrusel horizontal táctil con flechas de navegación en móviles.
+  - Ampliación mediante **Lightbox** accesible al seleccionar cualquier captura, con cierre por tecla `Escape`, clic en fondo y botón visible de cierre.
+
+---
+
 ## 12. Consolidación Render Static Site y Seguridad v1.0.1 (`chore/render-consolidation-v101`)
 
 - **Consolidación de plataforma:** Se retiró `frontend/vercel.json` y se consolidó **Render Static Site** como única plataforma oficial de despliegue del frontend, documentando las reglas equivalentes de seguridad (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`), `Rewrite` (`/* -> /index.html`), `Auto-Deploy` (`On Commit`) y caché controlada **sin `immutable` en logos, sprites y fuentes sin hash** (`/assets/branding/*`, `/assets/hud/*`, `/fonts/*`).
