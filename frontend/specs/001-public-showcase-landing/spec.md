@@ -218,3 +218,11 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 
 - **Consolidación de plataforma:** Se retiró `frontend/vercel.json` y se consolidó **Render Static Site** como única plataforma oficial de despliegue del frontend, documentando las reglas equivalentes de seguridad (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`), `Rewrite` (`/* -> /index.html`), `Auto-Deploy` (`On Commit`) y caché controlada **sin `immutable` en logos, sprites y fuentes sin hash** (`/assets/branding/*`, `/assets/hud/*`, `/fonts/*`).
 - **Consolidación de seguridad v1.0.1:** La corrección previa en `fix/frontend-security-audit` no había sido mergeada a `main`, por lo que `main` aún mantenía `vitest@^3.0.5` (`3.2.7`) con 3 vulnerabilidades de desarrollo (`@vitest/mocker`, `tinypool`). Se consolidó `version: "1.0.1"` y `vitest@^5.1.2` (`5.1.2`, eliminando `tinypool`), logrando `0` vulnerabilidades en `npm audit` y `npm audit --omit=dev`.
+
+---
+
+## 13. Fix Responsive — Mecánicas del Juego en Móviles (`fix/mobile-game-mechanics`)
+
+- **Causa raíz identificada:** En `GameplaySection.tsx`, los ítems del grid de 2 columnas (`lg:grid-cols-12`) carecían de `min-w-0`, por lo que el `truncate` (`white-space: nowrap`) de los títulos de mecánicas expandía la grilla a `404 px` en viewports menores a `430 px` (quedando recortados por `overflow-hidden` de la sección en `320`, `360` y `390 px`). Además, la cabecera de icono y título del panel activo se alineaba a la izquierda al envolver en pantallas pequeñas.
+- **Solución aplicada (solo breakpoints móviles):** Se añadió `min-w-0` a ambos ítems de la grilla y botones de pestaña, envoltura limpia de títulos en `< sm` manteniendo `sm:truncate`, padding `p-4 sm:p-8` y centrado móvil `flex-col items-center text-center sm:flex-row sm:text-left` en el encabezado del panel activo, preservando sin cambios la apariencia aprobada en escritorio (`1440 px` y `1920 px`).
+- **Regresión automatizada:** `e2e/game-mechanics-responsive.spec.ts` valida contención tarjeta-por-tarjeta en `320`, `360`, `390`, `430`, `768`, `1440` y `1920 px`.

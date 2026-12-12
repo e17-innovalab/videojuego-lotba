@@ -113,7 +113,7 @@ export function GameplaySection() {
 
         {/* 2. Interactive Mechanics HUD Explorer */}
         <div className="mt-14 grid gap-8 lg:grid-cols-12">
-          <div className="space-y-2.5 lg:col-span-5" role="tablist" aria-label="Mecánicas del videojuego">
+          <div className="min-w-0 space-y-2.5 lg:col-span-5" role="tablist" aria-label="Mecánicas del videojuego">
             <p className="mb-3 font-display text-sm font-extrabold tracking-widest uppercase text-ivory/70">
               Seleccioná una mecánica del HUD para inspeccionarla:
             </p>
@@ -128,13 +128,13 @@ export function GameplaySection() {
                   aria-controls={`mechanic-panel-${mechanic.id}`}
                   id={`mechanic-tab-${mechanic.id}`}
                   onClick={() => setSelectedMechanicId(mechanic.id)}
-                  className={`arcade-chamfer-sm flex w-full items-center gap-3.5 border-2 px-4 py-3.5 text-left transition-all ${
+                  className={`arcade-chamfer-sm flex w-full min-w-0 items-center gap-3 border-2 px-3.5 py-3 text-left transition-all sm:gap-3.5 sm:px-4 sm:py-3.5 ${
                     isSelected
                       ? 'border-chrono-yellow bg-asphalt-elevated shadow-[0_0_24px_rgba(255,212,0,0.14)]'
                       : 'border-ivory/15 bg-asphalt-card/85 hover:border-ivory/35'
                   }`}
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded border border-ivory/15 bg-asphalt p-1.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-ivory/15 bg-asphalt p-1.5 sm:h-11 sm:w-11">
                     <img
                       src={mechanic.hudIcon}
                       alt={mechanic.hudIconAlt}
@@ -145,7 +145,7 @@ export function GameplaySection() {
                     <span className="block font-mono text-[10px] font-bold tracking-widest uppercase text-chrono-yellow">
                       {mechanic.tag}
                     </span>
-                    <span className="block truncate font-display text-lg font-extrabold tracking-wide uppercase text-ivory">
+                    <span className="block break-words font-display text-base leading-snug font-extrabold tracking-wide uppercase text-ivory sm:truncate sm:text-lg">
                       {mechanic.title}
                     </span>
                   </div>
@@ -154,10 +154,10 @@ export function GameplaySection() {
             })}
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <ArcadeCard
               accent={activeMechanic.accent}
-              className="h-full p-6 sm:p-8"
+              className="h-full p-4 sm:p-8"
             >
               <div
                 id={`mechanic-panel-${activeMechanic.id}`}
@@ -166,19 +166,19 @@ export function GameplaySection() {
                 className="flex h-full flex-col justify-between gap-6"
               >
                 <div>
-                  <div className="flex flex-wrap items-center gap-3">
-                    <span className="flex h-14 w-14 items-center justify-center rounded border border-ivory/20 bg-asphalt p-2">
+                  <div className="flex flex-col items-center gap-3 text-center sm:flex-row sm:items-center sm:text-left">
+                    <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded border border-ivory/20 bg-asphalt p-2">
                       <img
                         src={activeMechanic.hudIcon}
                         alt={activeMechanic.hudIconAlt}
                         className="h-full w-full object-contain"
                       />
                     </span>
-                    <div>
+                    <div className="min-w-0">
                       <span className="font-mono text-xs font-bold tracking-widest uppercase text-chrono-yellow">
                         {activeMechanic.tag}
                       </span>
-                      <h3 className="font-display text-2xl font-black tracking-wide uppercase text-ivory sm:text-3xl">
+                      <h3 className="break-words font-display text-xl font-black tracking-wide uppercase text-ivory sm:text-3xl">
                         {activeMechanic.title}
                       </h3>
                     </div>
