@@ -202,7 +202,7 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 
 ## 10. Release 1.0 y Pendientes para Próxima Versión
 
-- **Despliegue objetivo:** Render Static Site (`Branch: main`, `Root Directory: frontend`, `Build Command: npm ci && npm run build`, `Publish Directory: dist`, `Auto-Deploy: habilitado`, `Rewrite: /* -> /index.html`).
+- **Despliegue objetivo:** Render Static Site (`Branch: main`, `Root Directory: frontend`, `Build Command: npm ci && npm run build`, `Publish Directory: dist`, `Auto-Deploy: On Commit`, `Rewrite: /* -> /index.html`).
 - **Pendientes para v1.1:** Capturas reales in-game del videojuego y perfiles definitivos autorizados del Equipo 17 en `src/data/team.ts`, manteniendo intacto Analytics DEMO y todas las funcionalidades aprobadas.
 
 ---
@@ -211,3 +211,10 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 
 - **Reemplazo del placeholder del tráiler:** Se integró el video oficial de presentación (`https://www.youtube.com/watch?v=94LVSYI25qg`) en `src/data/showcaseConfig.ts` mediante embed de privacidad mejorada `https://www.youtube-nocookie.com/embed/94LVSYI25qg?rel=0` sin reproducción automática.
 - **Sección y estética:** Título **`Conocé Frená a Tiempo`**, reproductor responsive `16:9` con pantalla completa habilitada (`allowFullScreen`) y descripción **`Una experiencia interactiva que conecta educación, tecnología y prevención`**, conservando proporciones, alineación superior con el logo y estética Neo-Arcade Buenos Aires.
+
+---
+
+## 12. Consolidación Render Static Site y Seguridad v1.0.1 (`chore/render-consolidation-v101`)
+
+- **Consolidación de plataforma:** Se retiró `frontend/vercel.json` y se consolidó **Render Static Site** como única plataforma oficial de despliegue del frontend, documentando las reglas equivalentes de seguridad (`X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`), `Rewrite` (`/* -> /index.html`), `Auto-Deploy` (`On Commit`) y caché controlada **sin `immutable` en logos, sprites y fuentes sin hash** (`/assets/branding/*`, `/assets/hud/*`, `/fonts/*`).
+- **Consolidación de seguridad v1.0.1:** La corrección previa en `fix/frontend-security-audit` no había sido mergeada a `main`, por lo que `main` aún mantenía `vitest@^3.0.5` (`3.2.7`) con 3 vulnerabilidades de desarrollo (`@vitest/mocker`, `tinypool`). Se consolidó `version: "1.0.1"` y `vitest@^5.1.2` (`5.1.2`, eliminando `tinypool`), logrando `0` vulnerabilidades en `npm audit` y `npm audit --omit=dev`.

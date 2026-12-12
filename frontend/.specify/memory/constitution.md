@@ -10,7 +10,7 @@
 
 1. **Alcance exclusivo en `frontend/`:** Todo archivo de código, configuración, activos web, tests y artefactos de Spec Kit pertenece estrictamente a `videojuego-lotba/frontend/`.
 2. **Inmutabilidad del resto del monorepo:** Queda terminantemente prohibido modificar, mover o eliminar archivos en `game/`, `backend/`, `desing/`, `gamedesing/`, `tester/` o configuraciones raíz ajenas.
-3. **Independencia operativa total:** El frontend es una aplicación estática (SPA/SSG con Vite) desplegable de forma autónoma en **Vercel** (`Root Directory: frontend`, `npm ci`, `npm run build`, `dist`), sin dependencia en tiempo de compilación ni ejecución respecto del servidor Express en Render ni de Supabase.
+3. **Independencia operativa total:** El frontend es una aplicación estática (SPA/SSG con Vite) desplegada de forma autónoma como **Render Static Site** (`Root Directory: frontend`, `npm ci && npm run build`, `dist`), sin dependencia en tiempo de compilación ni ejecución respecto del servidor Express en Render ni de Supabase.
 4. **Cero autenticación y cero captura de datos:** No se incluirán logins, formularios de registro, cookies de rastreo personal, bases de datos adicionales, paneles internos ni el modo presentación de Demo Day en esta entrega inicial.
 
 ## 3. Reglas de Seguridad y Exposición de Analytics
