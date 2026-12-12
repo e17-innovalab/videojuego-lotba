@@ -147,3 +147,4 @@ frontend/
 | **Logo LOTBA** | Incorporado en `public/assets/branding/lotba-logo.jpg` y enlazado en `showcaseConfig.ts` (`lotbaLogoUrl`) para `Footer.tsx`. |
 | **Vercel SPA** | `frontend/vercel.json` añade `rewrites` `/(.*) -> /index.html` preservando cabeceras de seguridad y caché inmutable de `/fonts/*` y `/assets/*`. |
 | **Recorrido oficial (`Phase 4`)** | `src/data/mechanics.ts` y `GameplaySection.tsx` representan las 5 zonas efectivas de `Route_ReservaToPalermo.asset` (`Reserva Ecológica → La Boca → Obelisco → Palermo → Humedales`) y destacan `Humedales: la prueba final.` |
+| **Galería y portada (`/juego`)** | Portada promocional `game-cover.webp` (`fetchPriority="high"`, relación original `1024×819`) y `GameplayGallery.tsx` con marcos de smartphone oscuros, 4/2/1 capturas visibles según breakpoint, carrusel táctil con flechas y Lightbox accesible (`Escape` + botón cerrar). |

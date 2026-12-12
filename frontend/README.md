@@ -145,6 +145,7 @@ En **Render → Redirects/Rewrites**, configurar la siguiente regla para habilit
 | `/index.html` | `Cache-Control` | `no-cache` | Fuerza revalidación del HTML tras cada despliegue en `main`. |
 | `/assets/branding/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: logos e isotipos no tienen hash en el nombre de archivo. |
 | `/assets/hud/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: sprites estáticos sin hash en `public/assets/hud/`. |
+| `/assets/captures/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: portada y capturas WebP sin hash en `public/assets/captures/`. |
 | `/assets/video/*` | `Cache-Control` | `public, max-age=3600, must-revalidate` | **Sin `immutable`**: video oficial MP4 (`faststart`) sin hash en el nombre. |
 | `/fonts/*` | `Cache-Control` | `public, max-age=86400, must-revalidate` | Tipografías auto-hospedadas sin hash; revalidación diaria sin bloqueo permanente. |
 

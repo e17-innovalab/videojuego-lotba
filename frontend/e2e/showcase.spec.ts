@@ -75,14 +75,15 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
       });
       expect(hasHorizontalOverflow, `Overflow horizontal detectado en ${route.path}`).toBe(false);
 
-      // Check all visible images have alt and load properly
+      // Check all visible/eager images have alt and load properly (lazy images load on scroll)
       const brokenImages = await page.evaluate(() => {
         const imgs = Array.from(document.querySelectorAll('img'));
         return imgs
           .filter((img) => {
             const isDecorative = img.getAttribute('aria-hidden') === 'true';
             const missingAlt = !isDecorative && (!img.alt || img.alt.trim().length === 0);
-            const brokenLoad = !img.complete || img.naturalWidth === 0;
+            const isLazy = img.getAttribute('loading') === 'lazy';
+            const brokenLoad = !isLazy && (!img.complete || img.naturalWidth === 0);
             return missingAlt || brokenLoad;
           })
           .map((img) => img.getAttribute('src'));
@@ -100,9 +101,30 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
   test('soporta acceso directo por URL, recarga en rutas internas y página 404 con retorno', async ({
     page
   }) => {
-    // Direct URL access to /juego: verifies full Unity route + Humedales spotlight
+    // Direct URL access to /juego: verifies full Unity route, Humedales spotlight, cover, gallery & Lightbox
     await page.goto('/juego');
     await expect(page.getByText(/Humedales: la prueba final\./i)).toBeVisible();
+    await expect(
+      page.getByText(/Arte promocional · Ilustración retro 16-bit/i)
+    ).toBeVisible();
+    await expect(page.locator('[data-gallery-card]')).toHaveCount(6);
+
+    // Open Lightbox on first capture and close via Escape
+    await page
+      .getByRole('button', { name: /Ampliar captura: Comenzá tu recorrido/i })
+      .click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+
+    // Also verify closing via visible Cerrar button
+    await page
+      .getByRole('button', { name: /Ampliar captura: Explorá Buenos Aires/i })
+      .click();
+    await expect(dialog).toBeVisible();
+    await page.getByRole('button', { name: /Cerrar vista ampliada/i }).click();
+    await expect(dialog).toBeHidden();
 
     // Direct URL access to /proposito and reload
     await page.goto('/proposito');
