@@ -8,6 +8,10 @@ interface GameplayGalleryProps {
 
 export function GameplayGallery({ captures }: GameplayGalleryProps) {
   const trackRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useRef<HTMLElement | null>(null);
+  const wasOpenRef = useRef(false);
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
 
   const selectedCapture = selectedIndex !== null ? captures[selectedIndex] ?? null : null;
@@ -26,6 +30,11 @@ export function GameplayGallery({ captures }: GameplayGalleryProps) {
     });
   };
 
+  const openLightbox = useCallback((index: number, trigger: HTMLElement | null) => {
+    triggerRef.current = trigger;
+    setSelectedIndex(index);
+  }, []);
+
   const closeLightbox = useCallback(() => {
     setSelectedIndex(null);
   }, []);
@@ -41,7 +50,23 @@ export function GameplayGallery({ captures }: GameplayGalleryProps) {
   );
 
   useEffect(() => {
-    if (selectedIndex === null) return;
+    if (selectedIndex === null) {
+      if (wasOpenRef.current) {
+        wasOpenRef.current = false;
+        triggerRef.current?.focus();
+        triggerRef.current = null;
+      }
+      return;
+    }
+
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    if (!wasOpenRef.current) {
+      wasOpenRef.current = true;
+      closeBtnRef.current?.focus();
+    }
+
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         closeLightbox();
@@ -49,10 +74,40 @@ export function GameplayGallery({ captures }: GameplayGalleryProps) {
         stepLightbox(-1);
       } else if (event.key === 'ArrowRight') {
         stepLightbox(1);
+      } else if (event.key === 'Tab') {
+        const dialog = dialogRef.current;
+        if (!dialog) return;
+        const focusables = Array.from(
+          dialog.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+          )
+        );
+        if (focusables.length === 0) {
+          event.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (!active || !dialog.contains(active)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        } else if (event.shiftKey && active === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && active === last) {
+          event.preventDefault();
+          first.focus();
+        }
       }
     };
+
     window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
   }, [selectedIndex, closeLightbox, stepLightbox]);
 
   if (captures.length === 0) {
@@ -111,7 +166,7 @@ export function GameplayGallery({ captures }: GameplayGalleryProps) {
           >
             <button
               type="button"
-              onClick={() => setSelectedIndex(index)}
+              onClick={(event) => openLightbox(index, event.currentTarget)}
               aria-label={`Ampliar captura: ${capture.title} — ${capture.caption}`}
               className="group flex h-full w-full flex-col rounded-2xl border border-ivory/15 bg-[#121318] p-3 text-left transition-colors hover:border-chrono-yellow/70"
             >
@@ -156,6 +211,7 @@ export function GameplayGallery({ captures }: GameplayGalleryProps) {
       {/* Accessible Lightbox Modal */}
       {selectedCapture && selectedIndex !== null ? (
         <div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-labelledby="lightbox-capture-title"
@@ -180,6 +236,7 @@ export function GameplayGallery({ captures }: GameplayGalleryProps) {
               </div>
 
               <button
+                ref={closeBtnRef}
                 type="button"
                 onClick={closeLightbox}
                 aria-label="Cerrar vista ampliada"

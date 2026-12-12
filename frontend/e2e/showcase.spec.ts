@@ -109,22 +109,49 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
     ).toBeVisible();
     await expect(page.locator('[data-gallery-card]')).toHaveCount(6);
 
-    // Open Lightbox on first capture and close via Escape
-    await page
-      .getByRole('button', { name: /Ampliar captura: Comenzá tu recorrido/i })
-      .click();
+    // Open Lightbox on first capture: verifies focus moves to Cerrar, body scroll lock, focus trap & focus restore on Escape
+    const firstCaptureBtn = page.getByRole('button', {
+      name: /Ampliar captura: Comenzá tu recorrido/i
+    });
+    await firstCaptureBtn.click();
     const dialog = page.getByRole('dialog');
     await expect(dialog).toBeVisible();
+
+    const closeBtn = page.getByRole('button', { name: /Cerrar vista ampliada/i });
+    await expect(closeBtn).toBeFocused();
+    await expect
+      .poll(() => page.evaluate(() => document.body.style.overflow))
+      .toBe('hidden');
+
+    // Focus trap: Tab cycles strictly inside the dialog (Cerrar -> Anterior -> Siguiente -> Cerrar)
+    const prevBtn = page.getByRole('button', { name: /Captura anterior/i });
+    const nextBtn = page.getByRole('button', { name: /Siguiente captura/i });
+    await page.keyboard.press('Tab');
+    await expect(prevBtn).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(nextBtn).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(closeBtn).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(nextBtn).toBeFocused();
+
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
+    await expect(firstCaptureBtn).toBeFocused();
+    await expect
+      .poll(() => page.evaluate(() => document.body.style.overflow))
+      .not.toBe('hidden');
 
-    // Also verify closing via visible Cerrar button
-    await page
-      .getByRole('button', { name: /Ampliar captura: Explorá Buenos Aires/i })
-      .click();
+    // Also verify closing via visible Cerrar button restores focus to trigger capture button
+    const secondCaptureBtn = page.getByRole('button', {
+      name: /Ampliar captura: Explorá Buenos Aires/i
+    });
+    await secondCaptureBtn.click();
     await expect(dialog).toBeVisible();
-    await page.getByRole('button', { name: /Cerrar vista ampliada/i }).click();
+    await expect(closeBtn).toBeFocused();
+    await closeBtn.click();
     await expect(dialog).toBeHidden();
+    await expect(secondCaptureBtn).toBeFocused();
 
     // Direct URL access to /proposito and reload
     await page.goto('/proposito');
