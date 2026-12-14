@@ -107,7 +107,7 @@ frontend/
 2. **Capturas reales in-game (`src/data/showcaseConfig.ts`):**
    - Guardar las capturas reales de Unity en `public/assets/captures/` y agregarlas al arreglo `gameplayCaptures`. La galería se activará automáticamente.
 3. **Integrantes del Equipo 17 (`src/data/team.ts`):**
-   - Colocar fotos opcionales autorizadas en `public/assets/team/` y actualizar cada objeto en `TEAM_MEMBERS` con `name`, `role`, `discipline`, `photoUrl`, `bio`, `links` y `isPlaceholder: false`. Todas las tarjetas conservan exactamente la misma jerarquía visual.
+   - Fotos WebP optimizadas (`<= 512 px`, `< 100 KB`) en `public/assets/team/<nombre-apellido>.webp` y objetos en `TEAM_MEMBERS` ordenados alfabéticamente por apellido con `id`, `name`, `role`, `photo` y los opcionales `bio`, `linkedin`, `github`. Todas las tarjetas conservan exactamente la misma jerarquía visual.
 4. **Logo institucional opcional de LOTBA (`src/data/showcaseConfig.ts`):**
    - Colocar el archivo autorizado en `public/assets/branding/` y asignar su ruta en `lotbaLogoUrl`.
 5. **Enlaces opcionales a APK / WebGL (`src/data/showcaseConfig.ts`):**

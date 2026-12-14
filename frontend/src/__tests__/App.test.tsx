@@ -120,9 +120,15 @@ describe('Frená a Tiempo — Arquitectura Multipágina', () => {
 
     renderAt('/equipo');
     await waitFor(() => {
+      expect(screen.getByText(/Las personas detrás del desafío/i)).toBeInTheDocument();
+      expect(TEAM_MEMBERS).toHaveLength(7);
       for (const member of TEAM_MEMBERS) {
         expect(screen.getByText(member.name)).toBeInTheDocument();
+        expect(screen.getByAltText(`Fotografía de ${member.name}`)).toHaveAttribute('src', member.photo);
       }
+      expect(screen.queryByRole('link', { name: /María Eugenia Scagliusi/i })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('link', { name: /Perfil de LinkedIn de/i })).toHaveLength(6);
+      expect(screen.getAllByRole('link', { name: /Perfil de GitHub de/i })).toHaveLength(6);
     });
   });
 

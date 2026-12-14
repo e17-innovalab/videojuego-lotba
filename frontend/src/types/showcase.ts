@@ -84,19 +84,12 @@ export interface ProjectDiscipline {
   deliverables: string[];
 }
 
-export interface TeamMemberLink {
-  label: 'LinkedIn' | 'GitHub' | 'Portfolio' | 'Behance';
-  url: string;
-}
-
 export interface TeamMember {
   id: string;
   name: string;
   role: string;
-  discipline: string;
-  /** Optional authorized photo path (e.g. '/assets/team/nombre.jpg'). Null renders clean monogram avatar. */
-  photoUrl: string | null;
-  bio: string;
-  links: TeamMemberLink[];
-  isPlaceholder?: boolean;
+  bio?: string;
+  photo: string;
+  linkedin?: string;
+  github?: string;
 }

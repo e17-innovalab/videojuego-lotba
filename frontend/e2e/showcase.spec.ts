@@ -174,4 +174,56 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
       }
     }
   });
+
+  test('renderiza /equipo con 7 integrantes reales, fotografías cargadas, orden alfabético, enlaces accesibles y sin overflow', async ({
+    page
+  }) => {
+    await page.goto('/equipo', { waitUntil: 'domcontentloaded' });
+
+    await expect(page.getByRole('heading', { name: /Las personas detrás del desafío/i })).toBeVisible();
+
+    const cards = page.locator('#equipo article');
+    await expect(cards).toHaveCount(7);
+
+    const expectedNames = [
+      'Ximena Bossio',
+      'Manfred Camacho',
+      'Jonatan Churruarin',
+      'Juan Cristal',
+      'Maximiliano Pereyra',
+      'Stefania Sanchez',
+      'María Eugenia Scagliusi'
+    ];
+    const renderedNames = await cards.locator('h3').allTextContents();
+    expect(renderedNames.map((n) => n.trim())).toEqual(expectedNames);
+
+    // Every photo loads properly
+    const photos = cards.locator('img');
+    await expect(photos).toHaveCount(7);
+    for (let i = 0; i < 7; i += 1) {
+      const img = photos.nth(i);
+      await img.scrollIntoViewIfNeeded();
+      await expect
+        .poll(async () => img.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0))
+        .toBe(true);
+    }
+
+    // Incomplete profile (María Eugenia Scagliusi) renders cleanly without disabled buttons or links
+    const scagliusiCard = cards.nth(6);
+    await expect(scagliusiCard.locator('a')).toHaveCount(0);
+    await expect(scagliusiCard.locator('button')).toHaveCount(0);
+
+    // External links open in new tab and support keyboard focus
+    const firstLinkedIn = cards.first().getByRole('link', { name: /Perfil de LinkedIn de Ximena Bossio/i });
+    await expect(firstLinkedIn).toHaveAttribute('target', '_blank');
+    await expect(firstLinkedIn).toHaveAttribute('rel', 'noopener noreferrer');
+    await firstLinkedIn.focus();
+    await expect(firstLinkedIn).toBeFocused();
+
+    // No horizontal overflow
+    const hasOverflow = await page.evaluate(
+      () => document.documentElement.scrollWidth > document.documentElement.clientWidth
+    );
+    expect(hasOverflow).toBe(false);
+  });
 });
