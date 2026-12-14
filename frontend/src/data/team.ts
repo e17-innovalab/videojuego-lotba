@@ -1,73 +1,71 @@
 import type { TeamMember } from '../types/showcase';
 
 /**
- * Roster parametrizable del Equipo 17 (innova.lab · 2da Edición).
+ * Nómina oficial del Equipo 17 (innova.lab · 2da Edición),
+ * ordenada alfabéticamente por apellido.
  *
- * CÓMO COMPLETAR CON DATOS AUTORIZADOS:
- * 1. Colocar fotografías opcionales autorizadas en `frontend/public/assets/team/<archivo>.webp` (o `.jpg`/`.png`).
- * 2. Reemplazar cada entrada (o agregar la cantidad exacta de integrantes) manteniendo la misma estructura.
- * 3. Todos los integrantes comparten exactamente la misma jerarquía visual en `TeamSection.tsx`,
- *    independientemente de su disciplina o rol.
+ * Cada tarjeta comparte exactamente la misma jerarquía visual en `TeamSection.tsx`.
+ * Los campos opcionales (`bio`, `linkedin`, `github`) se omiten cuando no fueron provistos.
  */
 export const TEAM_MEMBERS: TeamMember[] = [
   {
-    id: 'member-01',
-    name: 'Integrante Equipo 17 · 01',
-    role: 'Game Design & Experiencia Jugable',
-    discipline: 'Game Design',
-    photoUrl: null,
-    bio: 'Diseño de mecánicas de riesgo, curva de velocidad hasta Humedales y narrativa preventiva orientada al diálogo.',
-    links: [],
-    isPlaceholder: true
+    id: 'ximena-bossio',
+    name: 'Ximena Bossio',
+    role: 'Diseño UX UI',
+    bio: 'Diseñadora UX | Cofundador en projetio.lab',
+    photo: '/assets/team/ximena-bossio.webp',
+    linkedin: 'https://www.linkedin.com/in/ximena-boss-io-690b43136',
+    github: 'https://github.com/tuhistoriaentinta-projetiolab'
   },
   {
-    id: 'member-02',
-    name: 'Integrante Equipo 17 · 02',
-    role: 'Desarrollo Unity 3D & Sistemas',
-    discipline: 'Unity Engineering',
-    photoUrl: null,
-    bio: 'Programación de gameplay móvil en Unity 6, controles de frenado progresivo e instrumentación offline-first.',
-    links: [],
-    isPlaceholder: true
+    id: 'manfred-camacho',
+    name: 'Manfred Camacho',
+    role: 'Game Developer & Game Designer',
+    bio: 'Ingeniero en Informática con experiencia en desarrollo de software Full-Stack y arquitectura de aplicaciones. Trabajo en proyectos que integran inteligencia artificial y desarrollo de experiencias digitales interactivas.',
+    photo: '/assets/team/manfred-camacho.webp',
+    linkedin: 'https://www.linkedin.com/in/manfred-camacho/',
+    github: 'https://github.com/manny-dev-root'
   },
   {
-    id: 'member-03',
-    name: 'Integrante Equipo 17 · 03',
-    role: 'Arte 3D, Entornos & Identidad Visual',
-    discipline: '3D Art & UI',
-    photoUrl: null,
-    bio: 'Construcción estética del corredor urbano porteño, activos visuales originales y lenguaje gráfico del HUD.',
-    links: [],
-    isPlaceholder: true
+    id: 'jonatan-churruarin',
+    name: 'Jonatan Churruarin',
+    role: 'Backend Developer | Data',
+    bio: 'Data & BI | Automatización e IA aplicada | Power BI · Python · SQL | Retail & Technology | Desarrollo Backend',
+    photo: '/assets/team/jonatan-churruarin.webp',
+    linkedin: 'https://www.linkedin.com/in/jonatan-churruarin/',
+    github: 'https://github.com/jochurru'
   },
   {
-    id: 'member-04',
-    name: 'Integrante Equipo 17 · 04',
-    role: 'UI/UX & Diseño de Interacción',
-    discipline: 'UX / UI Design',
-    photoUrl: null,
-    bio: 'Diseño de interfaz de alta legibilidad, señales visuales de velocidad y experiencia centrada en accesibilidad.',
-    links: [],
-    isPlaceholder: true
+    id: 'juan-cristal',
+    name: 'Juan Cristal',
+    role: 'Developer Game Designer',
+    bio: 'Profesional independiente en el sector Arquitectura y planificación',
+    photo: '/assets/team/juan-cristal.webp',
+    linkedin: 'https://www.linkedin.com/in/juan-sebastian-cristal-51200115/',
+    github: 'https://github.com/juan-cristal'
   },
   {
-    id: 'member-05',
-    name: 'Integrante Equipo 17 · 05',
-    role: 'Backend, Ingeniería de Datos & BI',
-    discipline: 'Data & Backend',
-    photoUrl: null,
-    bio: 'Arquitectura de ingesta validada, modelado analítico en PostgreSQL y construcción del tablero DEMO en Looker Studio.',
-    links: [],
-    isPlaceholder: true
+    id: 'maximiliano-pereyra',
+    name: 'Maximiliano Pereyra',
+    role: 'Tester QA / Diseño UX UI',
+    bio: 'Industrial Engineer & Full Stack Developer.',
+    photo: '/assets/team/maximiliano-pereyra.webp',
+    linkedin: 'https://www.linkedin.com/in/maximiliano-emanuel-pereyra/',
+    github: 'https://github.com/maxip98'
   },
   {
-    id: 'member-06',
-    name: 'Integrante Equipo 17 · 06',
-    role: 'QA, Producto & Coordinación',
-    discipline: 'QA & Product',
-    photoUrl: null,
-    bio: 'Validación integral de calidad, pruebas en dispositivos y articulación interdisciplinaria del desafío preventivo.',
-    links: [],
-    isPlaceholder: true
+    id: 'stefania-sanchez',
+    name: 'Stefania Sanchez',
+    role: 'Testing QA',
+    bio: 'QA Tester Manual Jr. | Testing Funcional | Estudiante de Análisis de Sistemas',
+    photo: '/assets/team/stefania-sanchez.webp',
+    linkedin: 'https://www.linkedin.com/in/s-sanchezheros/',
+    github: 'https://github.com/Stefania130994'
+  },
+  {
+    id: 'maria-eugenia-scagliusi',
+    name: 'María Eugenia Scagliusi',
+    role: 'Diseño UX / UI',
+    photo: '/assets/team/maria-eugenia-scagliusi.webp'
   }
 ];

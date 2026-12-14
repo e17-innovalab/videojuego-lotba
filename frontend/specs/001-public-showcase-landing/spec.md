@@ -244,3 +244,11 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 - **Causa raíz identificada:** En `GameplaySection.tsx`, los ítems del grid de 2 columnas (`lg:grid-cols-12`) carecían de `min-w-0`, por lo que el `truncate` (`white-space: nowrap`) de los títulos de mecánicas expandía la grilla a `404 px` en viewports menores a `430 px` (quedando recortados por `overflow-hidden` de la sección en `320`, `360` y `390 px`). Además, la cabecera de icono y título del panel activo se alineaba a la izquierda al envolver en pantallas pequeñas.
 - **Solución aplicada (solo breakpoints móviles):** Se añadió `min-w-0` a ambos ítems de la grilla y botones de pestaña, envoltura limpia de títulos en `< sm` manteniendo `sm:truncate`, padding `p-4 sm:p-8` y centrado móvil `flex-col items-center text-center sm:flex-row sm:text-left` en el encabezado del panel activo, preservando sin cambios la apariencia aprobada en escritorio (`1440 px` y `1920 px`).
 - **Regresión automatizada:** `e2e/game-mechanics-responsive.spec.ts` valida contención tarjeta-por-tarjeta en `320`, `360`, `390`, `430`, `768`, `1440` y `1920 px`.
+
+---
+
+## 14. Integración Definitiva de Perfiles del Equipo 17 (`feat/frontend-team-profiles`)
+
+- **Perfiles reales autorizados (`src/data/team.ts`):** Se reemplazaron los 6 placeholders iniciales por los 7 integrantes reales del **Equipo 17** ordenados alfabéticamente por apellido (`Bossio`, `Camacho`, `Churruarin`, `Cristal`, `Pereyra`, `Sanchez`, `Scagliusi`), con esquema tipado (`id`, `name`, `role`, `bio?`, `photo`, `linkedin?`, `github?`).
+- **Fotografías optimizadas (`public/assets/team/*.webp`):** Conversión a WebP (`<= 512×512 px`, orientación EXIF corregida, sin ampliación artificial, peso `< 35 KB` por archivo).
+- **Perfiles parciales y accesibilidad (`TeamSection.tsx`):** Encabezado **`Las personas detrás del desafío`**, grilla uniforme (`3` columnas en escritorio, `2` en tablet, `1` en móvil), enlaces externos en nueva pestaña (`rel="noopener noreferrer"`) con iconos accesibles de LinkedIn y GitHub, respeto a `prefers-reduced-motion`, y omisión limpia de biografía o enlaces cuando no están disponibles (sin botones deshabilitados ni texto inventado).
