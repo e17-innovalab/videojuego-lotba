@@ -18,7 +18,75 @@ export const showcaseConfig: ShowcaseConfig = {
   trailerEmbedUrl: import.meta.env.VITE_TRAILER_EMBED_URL || null,
   trailerDirectVideoUrl:
     import.meta.env.VITE_TRAILER_VIDEO_URL || '/assets/video/frena-a-tiempo-presentacion.mp4',
-  gameplayCaptures: [],
+  gameplayCover: {
+    imageUrl: '/assets/captures/game-cover.webp',
+    alt: 'Portada promocional retro 16-bit de Frená a Tiempo con ciclista rumbo al Obelisco e insignias de innova.lab Equipo 17, Buenos Aires Ciudad y LOTBA',
+    caption: 'Arte promocional · Ilustración retro 16-bit (no representa captura in-game)',
+    width: 1024,
+    height: 819
+  },
+  gameplayCaptures: [
+    {
+      id: 'menu-principal',
+      title: 'Comenzá tu recorrido',
+      zone: '01 · Menú Principal',
+      caption: 'Menú principal.',
+      alt: 'Captura real del menú principal de Frená a Tiempo con acceso a Jugar, Récords, Opciones y Salir',
+      imageUrl: '/assets/captures/game-menu.webp',
+      width: 462,
+      height: 1024
+    },
+    {
+      id: 'reserva-ecologica',
+      title: 'Explorá Buenos Aires',
+      zone: '02 · Reserva Ecológica',
+      caption: 'Reserva Ecológica.',
+      alt: 'Captura real del inicio del recorrido en Reserva Ecológica con ciclista, gemas, obstáculos y comando Frenar',
+      imageUrl: '/assets/captures/game-reserva.webp',
+      width: 462,
+      height: 1024
+    },
+    {
+      id: 'decisiones-recupero',
+      title: 'Elegí tu ritmo',
+      zone: '03 · Transición y Recupero',
+      caption: 'Decisiones y oportunidades de recuperación.',
+      alt: 'Captura real de la pantalla Elegí tu ritmo mostrando las opciones Seguir, Multiplicador y Recuperar',
+      imageUrl: '/assets/captures/game-decisiones.webp',
+      width: 462,
+      height: 1024
+    },
+    {
+      id: 'recorrido-obelisco',
+      title: 'Atravesá la ciudad',
+      zone: '04 · Obelisco',
+      caption: 'Recorrido por el Obelisco.',
+      alt: 'Captura real del corredor porteño aproximándose al Obelisco con tráfico urbano, gemas y velocímetro',
+      imageUrl: '/assets/captures/game-obelisco.webp',
+      width: 462,
+      height: 1024
+    },
+    {
+      id: 'gemas-multiplicadores',
+      title: 'Enfrentá nuevos desafíos',
+      zone: '05 · Gemas y Riesgo',
+      caption: 'Gemas y multiplicadores.',
+      alt: 'Captura real con gema rosa de alto riesgo, taxi cercano y multiplicador activo en el HUD',
+      imageUrl: '/assets/captures/game-recompensas.webp',
+      width: 462,
+      height: 1024
+    },
+    {
+      id: 'hablar-es-ganar',
+      title: 'Hablar es ganar',
+      zone: '06 · Prevención',
+      caption: 'Mensaje de prevención.',
+      alt: 'Captura real mostrando el mensaje Hablar es Ganar integrado sobre la pista urbana de Frená a Tiempo',
+      imageUrl: '/assets/captures/game-prevencion.webp',
+      width: 462,
+      height: 1024
+    }
+  ],
 
   // Public Analytics DEMO only (107 synthetic sessions across 12 simulated journeys)
   analyticsDemoExternalUrl:

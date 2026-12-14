@@ -47,13 +47,38 @@ describe('Frená a Tiempo — Arquitectura Multipágina', () => {
     expect(container.querySelector('#tecnologia')).not.toBeInTheDocument();
   });
 
-  it('renderiza /juego con recorrido completo hasta Humedales, mecánicas del HUD y simulador del botón FRENAR', async () => {
+  it('renderiza /juego con portada promocional, galería oficial de 6 capturas con Lightbox, recorrido hasta Humedales y FRENAR', async () => {
     renderAt('/juego');
 
     expect(await screen.findByText(/Humedales: la prueba final\./i)).toBeInTheDocument();
     for (const zone of ['Reserva Ecológica', 'La Boca', 'Obelisco', 'Palermo', 'Humedales']) {
       expect(screen.getAllByText(zone).length).toBeGreaterThan(0);
     }
+
+    // Retro promotional cover clearly identified
+    expect(
+      screen.getByText(/Arte promocional · Ilustración retro 16-bit \(no representa captura in-game\)/i)
+    ).toBeInTheDocument();
+
+    // All 6 captures rendered in exact order
+    const expectedTitles = [
+      'Comenzá tu recorrido',
+      'Explorá Buenos Aires',
+      'Elegí tu ritmo',
+      'Atravesá la ciudad',
+      'Enfrentá nuevos desafíos',
+      'Hablar es ganar'
+    ];
+    for (const title of expectedTitles) {
+      expect(screen.getByRole('heading', { name: title })).toBeInTheDocument();
+    }
+
+    // Lightbox open and Escape close
+    const firstCaptureBtn = screen.getByRole('button', { name: /Ampliar captura: Comenzá tu recorrido/i });
+    fireEvent.click(firstCaptureBtn);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     const pinkGemTab = screen.getByRole('tab', { name: /gemas rosas y efecto near-miss/i });
     fireEvent.click(pinkGemTab);
