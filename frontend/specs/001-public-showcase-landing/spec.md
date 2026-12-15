@@ -247,8 +247,8 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 
 ---
 
-## 14. Integración Definitiva de Perfiles del Equipo 17 (`feat/frontend-team-profiles`)
+## 14. Integración Definitiva de Perfiles del Equipo 17 (`feat/frontend-team-profiles` y `feat/frontend-add-analia-ruiz`)
 
-- **Perfiles reales autorizados (`src/data/team.ts`):** Se reemplazaron los 6 placeholders iniciales por los 7 integrantes reales del **Equipo 17** ordenados alfabéticamente por apellido (`Bossio`, `Camacho`, `Churruarin`, `Cristal`, `Pereyra`, `Sanchez`, `Scagliusi`), con esquema tipado (`id`, `name`, `role`, `bio?`, `photo`, `linkedin?`, `github?`).
+- **Perfiles reales autorizados (`src/data/team.ts`):** Nómina definitiva de los **8 integrantes** reales del **Equipo 17** ordenados alfabéticamente por apellido (`Bossio`, `Camacho`, `Churruarin`, `Cristal`, `Pereyra`, `Ruiz`, `Sanchez`, `Scagliusi`), con esquema tipado (`id`, `name`, `role`, `bio?`, `photo`, `linkedin?`, `github?`).
 - **Fotografías optimizadas (`public/assets/team/*.webp`):** Conversión a WebP (`<= 512×512 px`, orientación EXIF corregida, sin ampliación artificial, peso `< 35 KB` por archivo).
 - **Perfiles parciales y accesibilidad (`TeamSection.tsx`):** Encabezado **`Las personas detrás del desafío`**, grilla uniforme (`3` columnas en escritorio, `2` en tablet, `1` en móvil), enlaces externos en nueva pestaña (`rel="noopener noreferrer"`) con iconos accesibles de LinkedIn y GitHub, respeto a `prefers-reduced-motion`, y omisión limpia de biografía o enlaces cuando no están disponibles (sin botones deshabilitados ni texto inventado).

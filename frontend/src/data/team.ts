@@ -54,6 +54,15 @@ export const TEAM_MEMBERS: TeamMember[] = [
     github: 'https://github.com/maxip98'
   },
   {
+    id: 'analia-ruiz',
+    name: 'Analia Ruiz',
+    role: 'Tester QA',
+    bio: 'Capacidad analítica | Administrador de CMS | Analista de procesos de negocios | Analista funcional | Analista programador | Gestión de proyectos',
+    photo: '/assets/team/analia-ruiz.webp',
+    linkedin: 'https://www.linkedin.com/in/analia-ruiz/',
+    github: 'https://github.com/siempreaprendiendoalgo-lgtm'
+  },
+  {
     id: 'stefania-sanchez',
     name: 'Stefania Sanchez',
     role: 'Testing QA',
