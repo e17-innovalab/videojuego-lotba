@@ -66,6 +66,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
     id: 'maria-eugenia-scagliusi',
     name: 'María Eugenia Scagliusi',
     role: 'Diseño UX / UI',
+    bio: 'Docente de nivel inicial | Docente auxiliar de primaria | Facilitación pedagógica | Fotografía para eventos y producciones | Community Manager | Administración en marcas.',
     photo: '/assets/team/maria-eugenia-scagliusi.webp'
   }
 ];
