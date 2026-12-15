@@ -252,3 +252,10 @@ Para evitar una landing page excesivamente extensa en desplazamiento vertical ma
 - **Perfiles reales autorizados (`src/data/team.ts`):** Nómina definitiva de los **8 integrantes** reales del **Equipo 17** ordenados alfabéticamente por apellido (`Bossio`, `Camacho`, `Churruarin`, `Cristal`, `Pereyra`, `Ruiz`, `Sanchez`, `Scagliusi`), con esquema tipado (`id`, `name`, `role`, `bio?`, `photo`, `linkedin?`, `github?`).
 - **Fotografías optimizadas (`public/assets/team/*.webp`):** Conversión a WebP (`<= 512×512 px`, orientación EXIF corregida, sin ampliación artificial, peso `< 35 KB` por archivo).
 - **Perfiles parciales y accesibilidad (`TeamSection.tsx`):** Encabezado **`Las personas detrás del desafío`**, grilla uniforme (`3` columnas en escritorio, `2` en tablet, `1` en móvil), enlaces externos en nueva pestaña (`rel="noopener noreferrer"`) con iconos accesibles de LinkedIn y GitHub, respeto a `prefers-reduced-motion`, y omisión limpia de biografía o enlaces cuando no están disponibles (sin botones deshabilitados ni texto inventado).
+
+---
+
+## 15. Descarga Oficial del Juego en `/juego` (`feat/frontend-game-download`)
+
+- **Centralización (`src/data/showcaseConfig.ts`):** Se configuró `distribution.apkDownloadUrl` con el enlace oficial de Google Drive (`https://drive.google.com/drive/folders/11H1d9AVhVszU01qSrgyOvfl2chJRO8Oi?usp=drive_link`, sobreescribible vía `VITE_APK_DOWNLOAD_URL`).
+- **CTA en `/juego` (`GameplaySection.tsx`):** Botón destacado **«Descargar juego»** con icono de descarga (`Download`) debajo de la portada promocional y antes de la galería de capturas, acompañado de la leyenda **`Disponible para Android · APK`**, apertura en nueva pestaña (`target="_blank"`, `rel="noopener noreferrer"`) y estética Neo-Arcade responsive.

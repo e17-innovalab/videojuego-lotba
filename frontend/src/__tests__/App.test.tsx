@@ -60,6 +60,12 @@ describe('Frená a Tiempo — Arquitectura Multipágina', () => {
       screen.getByText(/Arte promocional · Ilustración retro 16-bit \(no representa captura in-game\)/i)
     ).toBeInTheDocument();
 
+    const downloadLink = screen.getByRole('link', { name: /Descargar juego/i });
+    expect(downloadLink).toHaveAttribute('href', showcaseConfig.distribution.apkDownloadUrl);
+    expect(downloadLink).toHaveAttribute('target', '_blank');
+    expect(downloadLink).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(screen.getByText(/Disponible para Android · APK/i)).toBeInTheDocument();
+
     // All 6 captures rendered in exact order
     const expectedTitles = [
       'Comenzá tu recorrido',

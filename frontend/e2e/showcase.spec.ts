@@ -112,6 +112,15 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
     await expect(
       page.getByText(/Arte promocional · Ilustración retro 16-bit/i)
     ).toBeVisible();
+    const downloadLink = page.getByRole('link', { name: /Descargar juego/i });
+    await expect(downloadLink).toBeVisible();
+    await expect(downloadLink).toHaveAttribute(
+      'href',
+      'https://drive.google.com/drive/folders/11H1d9AVhVszU01qSrgyOvfl2chJRO8Oi?usp=drive_link'
+    );
+    await expect(downloadLink).toHaveAttribute('target', '_blank');
+    await expect(downloadLink).toHaveAttribute('rel', 'noopener noreferrer');
+    await expect(page.getByText(/Disponible para Android · APK/i)).toBeVisible();
     await expect(page.locator('[data-gallery-card]')).toHaveCount(6);
 
     // Open Lightbox on first capture: verifies focus moves to Cerrar, body scroll lock, focus trap & focus restore on Escape
