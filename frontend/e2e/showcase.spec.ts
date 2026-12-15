@@ -76,19 +76,24 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
       expect(hasHorizontalOverflow, `Overflow horizontal detectado en ${route.path}`).toBe(false);
 
       // Check all visible/eager images have alt and load properly (lazy images load on scroll)
-      const brokenImages = await page.evaluate(() => {
-        const imgs = Array.from(document.querySelectorAll('img'));
-        return imgs
-          .filter((img) => {
-            const isDecorative = img.getAttribute('aria-hidden') === 'true';
-            const missingAlt = !isDecorative && (!img.alt || img.alt.trim().length === 0);
-            const isLazy = img.getAttribute('loading') === 'lazy';
-            const brokenLoad = !isLazy && (!img.complete || img.naturalWidth === 0);
-            return missingAlt || brokenLoad;
-          })
-          .map((img) => img.getAttribute('src'));
-      });
-      expect(brokenImages, `Imágenes rotas o sin alt en ${route.path}`).toEqual([]);
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const imgs = Array.from(document.querySelectorAll('img'));
+              return imgs
+                .filter((img) => {
+                  const isDecorative = img.getAttribute('aria-hidden') === 'true';
+                  const missingAlt = !isDecorative && (!img.alt || img.alt.trim().length === 0);
+                  const isLazy = img.getAttribute('loading') === 'lazy';
+                  const brokenLoad = !isLazy && (!img.complete || img.naturalWidth === 0);
+                  return missingAlt || brokenLoad;
+                })
+                .map((img) => img.getAttribute('src'));
+            }),
+          { message: `Imágenes rotas o sin alt en ${route.path}` }
+        )
+        .toEqual([]);
     }
 
     // Browser back/forward compatibility
@@ -224,7 +229,7 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
     }
   });
 
-  test('renderiza /equipo con 7 integrantes reales, fotografías cargadas, orden alfabético, enlaces accesibles y sin overflow', async ({
+  test('renderiza /equipo con 8 integrantes reales, fotografías cargadas, orden alfabético, enlaces accesibles y sin overflow', async ({
     page
   }) => {
     await page.goto('/equipo', { waitUntil: 'domcontentloaded' });
@@ -232,7 +237,7 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
     await expect(page.getByRole('heading', { name: /Las personas detrás del desafío/i })).toBeVisible();
 
     const cards = page.locator('#equipo article');
-    await expect(cards).toHaveCount(7);
+    await expect(cards).toHaveCount(8);
 
     const expectedNames = [
       'Ximena Bossio',
@@ -240,6 +245,7 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
       'Jonatan Churruarin',
       'Juan Cristal',
       'Maximiliano Pereyra',
+      'Analia Ruiz',
       'Stefania Sanchez',
       'María Eugenia Scagliusi'
     ];
@@ -248,8 +254,8 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
 
     // Every photo loads properly
     const photos = cards.locator('img');
-    await expect(photos).toHaveCount(7);
-    for (let i = 0; i < 7; i += 1) {
+    await expect(photos).toHaveCount(8);
+    for (let i = 0; i < 8; i += 1) {
       const img = photos.nth(i);
       await img.scrollIntoViewIfNeeded();
       await expect
@@ -257,8 +263,8 @@ test.describe('Frená a Tiempo — E2E Multipágina Multi-Dispositivo', () => {
         .toBe(true);
     }
 
-    // Incomplete profile (María Eugenia Scagliusi) renders cleanly without disabled buttons or links
-    const scagliusiCard = cards.nth(6);
+    // Profile without external links (María Eugenia Scagliusi) renders cleanly without disabled buttons or links
+    const scagliusiCard = cards.nth(7);
     await expect(scagliusiCard.locator('a')).toHaveCount(0);
     await expect(scagliusiCard.locator('button')).toHaveCount(0);
 
