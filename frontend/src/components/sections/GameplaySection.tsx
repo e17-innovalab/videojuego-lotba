@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Gauge, Hand, RotateCcw } from 'lucide-react';
+import { Download, Gauge, Hand, RotateCcw } from 'lucide-react';
 import { GAME_ENDINGS, GAME_MECHANICS, ROUTE_STOPS } from '../../data/mechanics';
 import { showcaseConfig } from '../../data/showcaseConfig';
 import { ArcadeCard } from '../ui/ArcadeCard';
@@ -66,6 +66,24 @@ export function GameplaySection() {
             {showcaseConfig.gameplayCover.caption}
           </figcaption>
         </figure>
+
+        {/* Official Android APK Download CTA */}
+        {showcaseConfig.distribution.apkDownloadUrl ? (
+          <div className="mt-6 flex flex-col items-center gap-2 text-center">
+            <a
+              href={showcaseConfig.distribution.apkDownloadUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="arcade-chamfer inline-flex items-center justify-center gap-2.5 bg-chrono-yellow px-7 py-3.5 font-display text-base font-black tracking-wider uppercase text-asphalt shadow-[0_12px_30px_rgba(255,212,0,0.22)] motion-safe:transition-colors hover:bg-ivory focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-chrono-yellow focus-visible:ring-offset-2 focus-visible:ring-offset-asphalt sm:text-lg"
+            >
+              <Download className="h-5 w-5 shrink-0" aria-hidden="true" />
+              Descargar juego
+            </a>
+            <p className="font-mono text-xs font-semibold tracking-wider uppercase text-ivory/75">
+              Disponible para Android · APK
+            </p>
+          </div>
+        ) : null}
 
         {/* 1. Complete Unity Route Thread */}
         <div className="mt-12">

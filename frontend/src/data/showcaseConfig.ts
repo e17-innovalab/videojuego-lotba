@@ -94,10 +94,12 @@ export const showcaseConfig: ShowcaseConfig = {
   analyticsDemoEmbedUrl:
     'https://lookerstudio.google.com/embed/reporting/72c07b8d-1ffe-4d28-8183-345f8f3529e0/page/knOEG',
 
-  // Optional external institutional logo & build distribution links (subject to authorization)
+  // Optional external institutional logo & official Android APK distribution link
   lotbaLogoUrl: '/assets/branding/lotba-logo.jpg',
   distribution: {
-    apkDownloadUrl: import.meta.env.VITE_APK_DOWNLOAD_URL || null,
+    apkDownloadUrl:
+      import.meta.env.VITE_APK_DOWNLOAD_URL ||
+      'https://drive.google.com/drive/folders/11H1d9AVhVszU01qSrgyOvfl2chJRO8Oi?usp=drive_link',
     webglPlayUrl: import.meta.env.VITE_WEBGL_PLAY_URL || null
   }
 };
