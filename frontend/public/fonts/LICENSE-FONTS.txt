@@ -1,0 +1,7 @@
+Archivo Regular & Archivo Bold — Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo)
+Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).
+
+Barlow Condensed (loaded via @fontsource/barlow-condensed) — Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow)
+Licensed under the SIL Open Font License, Version 1.1 (http://scripts.sil.org/OFL).
+
+Note: PP Neue Corp Narrow Ultrabold (Pangram Pangram Foundry) used inside the Unity client requires a separate commercial Webfont license for public web @font-face hosting and is intentionally not redistributed in frontend/public/fonts/.

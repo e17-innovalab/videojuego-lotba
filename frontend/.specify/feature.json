@@ -1,0 +1,8 @@
+{
+  "project": "frena-a-tiempo-frontend",
+  "scope": "frontend",
+  "activeFeature": "001-public-showcase-landing",
+  "specDirectory": "specs/001-public-showcase-landing",
+  "status": "planned",
+  "updatedAt": "2026-12-08"
+}
