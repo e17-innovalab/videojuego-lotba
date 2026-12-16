@@ -188,6 +188,13 @@ namespace Lotba.Game
         private bool cameraReducedMotion, cameraBoostEnabled;
         private float nearMissCameraStarted = float.NegativeInfinity;
         private float nearMissCameraSide;
+        [Header("Feedback de choque · Cámara")]
+        [SerializeField, Min(.05f)] private float collisionShakeDuration = .26f;
+        [SerializeField, Range(0f, .6f)] private float collisionShakeAmplitude = .16f;
+        [SerializeField, Range(0f, 5f)] private float collisionShakeRollDegrees = 1.4f;
+        [SerializeField, Min(1f)] private float collisionShakeFrequency = 38f;
+        private float collisionShakeElapsed = float.PositiveInfinity;
+        private Vector3 lastCollisionShakeOffset;
         private float cameraFovOffset;
         private const float GemSpinDegreesPerSecond = 120f;
         private bool pickupEffectsEnabled = true;
@@ -796,6 +803,8 @@ namespace Lotba.Game
             chromaticAberration?.SetShift(0f);
             riskCameraPulse.Reset();
             nearMissCameraStarted = float.NegativeInfinity;
+            collisionShakeElapsed = float.PositiveInfinity;
+            lastCollisionShakeOffset = Vector3.zero;
             cameraSession = null;
             curtainSession = null;
             worldCamera.transform.SetLocalPositionAndRotation(cameraOrigin, cameraRotation);
@@ -943,6 +952,7 @@ namespace Lotba.Game
                     }
                     if (session.IsProtected) continue;
                     nearMissCameraStarted = float.NegativeInfinity;
+                collisionShakeElapsed = 0f;
                     item.ImpactTime = session.Elapsed;
                     bool duringBoost = session.BoostActive;
                     int previousGemsLost = session.GemsLost;
@@ -1178,17 +1188,34 @@ namespace Lotba.Game
                 : 0f;
             float recoveryDrop = cameraSession.RecoveryActive && !cameraReducedMotion ? settings.RecoveryCameraDrop : 0f;
             Vector3 cameraTarget = cameraOrigin + Vector3.right * pull - Vector3.up * recoveryDrop;
-            cameraPresentation.Step(worldCamera.transform.localPosition, cameraTarget, rider.localPosition.x,
+            Vector3 unshakenPosition = worldCamera.transform.localPosition - lastCollisionShakeOffset;
+            cameraPresentation.Step(unshakenPosition, cameraTarget, rider.localPosition.x,
                 courseFallSpeed > 0f ? rider.localPosition.y : courseJumpBase, referenceFieldOfView,
                 Mathf.InverseLerp(settings.InitialSpeed, settings.CruiseSpeed, pace), cameraReducedMotion,
                 cameraBoostEnabled, cameraSession.BoostActive && !cameraSession.OfferPending, dt,
                 out Vector3 position, out float fov);
-            worldCamera.transform.localPosition = position;
+            Vector3 shakeOffset = Vector3.zero;
+            float shakeRoll = 0f;
+            if (!cameraReducedMotion && collisionShakeElapsed < collisionShakeDuration)
+            {
+                if (cameraSession.State == RunState.Running && !cameraSession.OfferPending)
+                    collisionShakeElapsed += dt;
+                float t = Mathf.Clamp01(collisionShakeElapsed / Mathf.Max(.01f, collisionShakeDuration));
+                float decay = (1f - t) * (1f - t);
+                float phase = collisionShakeElapsed * collisionShakeFrequency;
+                shakeOffset = new Vector3(
+                    Mathf.Sin(phase) * collisionShakeAmplitude * decay,
+                    Mathf.Cos(phase * 1.37f) * collisionShakeAmplitude * .65f * decay,
+                    0f);
+                shakeRoll = Mathf.Sin(phase * .85f) * collisionShakeRollDegrees * decay;
+            }
+            lastCollisionShakeOffset = shakeOffset;
+            worldCamera.transform.localPosition = position + shakeOffset;
             float sway = riskFeedback.cameraSway && !cameraReducedMotion && riskCameraTarget > 0f
                 ? (Mathf.PerlinNoise(Time.unscaledTime * riskFeedback.swayFrequency, 1f) - .5f)
                     * 2f * riskFeedback.swayDegrees * riskCameraTarget
                 : 0f;
-            worldCamera.transform.localRotation = cameraRotation * Quaternion.Euler(0f, 0f, sway);
+            worldCamera.transform.localRotation = cameraRotation * Quaternion.Euler(0f, 0f, sway + shakeRoll);
             float intensity = cameraReducedMotion ? 0f : riskCameraTarget;
             SetFieldOfView(fov, riskCameraPulse.Step(intensity, dt, riskFeedback) -
                 riskFeedback.overloadFramingDegrees * Mathf.SmoothStep(0f, 1f, intensity));

@@ -26,6 +26,7 @@ namespace Lotba.Game
         [SerializeField] private RectTransform soundSwitchKnob;
         private Vector2 soundOnMin, soundOnMax;
         [SerializeField] private TMPro.TMP_Text score, gems, resultTitle;
+        [SerializeField] private UiCounterLossFeedback scoreLossFeedback, gemLossFeedback;
         private GameObject scoreCounterRoot, gemCounterRoot;
         [SerializeField] private TMPro.TMP_Text resultPoints;
         [SerializeField] private TMPro.TMP_Text[] resultRows = new TMPro.TMP_Text[6];

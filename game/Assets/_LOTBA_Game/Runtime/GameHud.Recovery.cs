@@ -14,8 +14,6 @@ namespace Lotba.Game
         private string previousRecoveryOutcome;
         private float recoveryResultUntil;
         private int previousCollisions;
-        private float collisionLossUntil;
-        private string collisionCopy;
         private bool decisionCountdownVisible;
         private int decisionCountdownNumber;
         private bool decisionCountdownRecovery;
@@ -32,6 +30,8 @@ namespace Lotba.Game
         {
             if (celebrationPopup != null) celebrationPopup.HideImmediate();
             if (missPopup != null) missPopup.HideImmediate();
+            if (scoreLossFeedback != null) scoreLossFeedback.ResetImmediate();
+            if (gemLossFeedback != null) gemLossFeedback.ResetImmediate();
         }
         private void RenderRecovery(RunSession session, GameSettings settings)
         {
@@ -57,7 +57,7 @@ namespace Lotba.Game
             if (recoveryViewSession != session)
             {
                 recoveryViewSession = session; previousRecoveryOutcome = null; recoveryResultUntil = 0f;
-                previousCollisions = 0; collisionLossUntil = 0f;
+                previousCollisions = 0;
             }
             bool showRecoveryAnnouncement = running &&
                 (session.RecoveryActive || (decisionCountdownVisible && decisionCountdownRecovery));
@@ -116,12 +116,16 @@ namespace Lotba.Game
                 (session.RecoveryOutcome == "succeeded" || session.RecoveryOutcome == "failed");
             if (previousCollisions != session.Collisions)
             {
-                previousCollisions = session.Collisions; collisionLossUntil = Time.unscaledTime + 2.5f;
-                collisionCopy = "Perdiste " + Resources(session.LastCollisionLoss.Points, session.LastCollisionLoss.Gems);
+                previousCollisions = session.Collisions;
+                if (running && session.LastCollisionLoss.Any)
+                {
+                    if (session.LastCollisionLoss.Points > 0 && scoreLossFeedback != null)
+                        scoreLossFeedback.TriggerLoss(session.LastCollisionLoss.Points);
+                    if (session.LastCollisionLoss.Gems > 0 && gemLossFeedback != null)
+                        gemLossFeedback.TriggerLoss(session.LastCollisionLoss.Gems);
+                }
             }
-            bool showLoss = Time.unscaledTime < collisionLossUntil && session.LastCollisionLoss.Any;
-            transitionView.Status(running && !session.OfferPending && !session.RecoveryActive &&
-                !result && showLoss, collisionCopy);
+            transitionView.Status(false, null);
         }
 
         private void RenderDecisionCountdown(bool canShow)
