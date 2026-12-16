@@ -41,6 +41,7 @@ namespace Lotba.Game
         [SerializeField] private Color resultsBackdrop = new Color32(12, 33, 50, 255);
 
         [SerializeField] private SpeedGauge gauge;
+        private float lastActiveSpeed;
         [SerializeField] private RectTransform wordBanner;
         [SerializeField] private TMPro.TMP_Text wordLabel;
         private Vector2 wordBannerVisiblePosition;
@@ -282,6 +283,7 @@ namespace Lotba.Game
             previousGemBalance = -1;
             previousScore = -1;
             previousHudWidth = -1f;
+            lastActiveSpeed = 0f;
             telemetryPanel?.SetReport(null);
             wordBannerUntil = 0;
             if (wordBanner != null) wordBanner.gameObject.SetActive(false);
@@ -485,7 +487,10 @@ namespace Lotba.Game
             float scoreScale = 1f + Mathf.Sin(scorePulse * Mathf.PI) * .18f;
             score.rectTransform.localScale = scoreRestScale * scoreScale;
             if (pinkGemBadge != null) pinkGemBadge.localScale = pinkGemBadgeRestScale * scoreScale;
-            gauge.SetSpeed(session.Speed, session.PurchasedSpeed, session.Elapsed, settings.Brand,
+            if (running && !session.OfferPending)
+                lastActiveSpeed = session.Speed;
+            float displayedSpeed = session.OfferPending ? lastActiveSpeed : session.Speed;
+            gauge.SetSpeed(displayedSpeed, session.PurchasedSpeed, session.Elapsed, settings.Brand,
                 running && !session.OfferPending);
             if (SettingsOpen)
             {

@@ -20,13 +20,16 @@ namespace Lotba.Game
         private float riskLines, vignetteOpacity, vignetteRadius = .58f, rainOpacity;
         private static readonly int CenterId = Shader.PropertyToID("_Center");
         private static readonly int AspectId = Shader.PropertyToID("_AspectRatio");
+        private static readonly int AnimTimeId = Shader.PropertyToID("_AnimTime");
+        private static readonly int UseCustomTimeId = Shader.PropertyToID("_UseCustomTime");
         private UnityEngine.UI.Image image;
         private RectTransform rect;
         private Canvas ownerCanvas;
         private Material runtimeMaterial, originalMaterial;
-        private float speed, opacity, nextTick, previousTick;
+        private float speed, opacity, nextTick, previousTick, animTime;
         private bool boosting, hasScreenOrigin;
         private Vector2 screenOrigin;
+        public bool Paused { get; set; }
 
         private void Awake()
         {
@@ -107,6 +110,8 @@ namespace Lotba.Game
             material.SetFloat(VignetteId, vignetteOpacity);
             material.SetFloat(VignetteRadiusId, vignetteRadius);
             material.SetFloat(RainOpacityId, rainOpacity);
+            material.SetFloat(UseCustomTimeId, 1f);
+            material.SetFloat(AnimTimeId, animTime);
         }
 
         private void OnEnable()
@@ -118,6 +123,11 @@ namespace Lotba.Game
         private void Update()
         {
             float now = Time.unscaledTime;
+            if (Paused)
+            {
+                previousTick = now;
+                return;
+            }
             if (now < nextTick || runtimeMaterial == null) return;
             float dt = Mathf.Min(now - previousTick,.1f);
             previousTick = now;
@@ -125,6 +135,7 @@ namespace Lotba.Game
             float target = boosting ? maximumOpacity * Mathf.InverseLerp(minSpeedThreshold,
                 Mathf.Max(minSpeedThreshold + .01f,maxSprintSpeed),speed) : 0f;
             if (target == 0f && opacity == 0f && riskLines == 0f && vignetteOpacity == 0f && rainOpacity == 0f) return;
+            animTime += dt;
             opacity = Mathf.MoveTowards(opacity, target, (target > opacity ? fadeInSpeed : fadeOutSpeed) * dt);
             if (opacity <= .001f) opacity = 0f;
             ApplyOverlay();

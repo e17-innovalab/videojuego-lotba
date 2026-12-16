@@ -15,9 +15,16 @@ namespace Lotba.Game
         {
             if (!gameObject.activeSelf) gameObject.SetActive(true);
             if (effect == null) return;
-            bool allowed = showBoostLines && session.State == RunState.Running && !session.OfferPending;
-            if (!allowed) effect.HideBoost();
-            else effect.UpdateSpeed(session.Speed, session.BoostActive);
+            bool active = showBoostLines && (session.State == RunState.Running || session.State == RunState.Paused);
+            if (!active)
+            {
+                effect.Paused = false;
+                effect.HideBoost();
+                return;
+            }
+            bool frozen = session.State == RunState.Paused || session.OfferPending;
+            effect.Paused = frozen;
+            if (!frozen) effect.UpdateSpeed(session.Speed, session.BoostActive);
         }
 
         protected override void OnPopulateMesh(UnityEngine.UI.VertexHelper mesh) => mesh.Clear();

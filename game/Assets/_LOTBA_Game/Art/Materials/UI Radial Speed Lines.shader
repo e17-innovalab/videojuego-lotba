@@ -24,6 +24,8 @@ Shader "LOTBA/UI/Radial Speed Lines"
         _LineFalloff ("Line Edge Softness", Range(0.001,1)) = 0.08
         _Center ("Radial Center UV", Vector) = (0.5,0.5,0,0)
         _AspectRatio ("Width / Height", Float) = 1
+        [HideInInspector] _AnimTime ("Animation Time", Float) = 0
+        [HideInInspector] _UseCustomTime ("Use Custom Time", Float) = 0
         [HideInInspector] _StencilComp ("Stencil Comparison", Float) = 8
         [HideInInspector] _Stencil ("Stencil ID", Float) = 0
         [HideInInspector] _StencilOp ("Stencil Operation", Float) = 0
@@ -66,6 +68,7 @@ Shader "LOTBA/UI/Radial Speed Lines"
             half _VignetteOpacity, _VignetteRadius, _RiskLines;
             half _Opacity, _CenterFadeEdge, _CenterFade, _LineDensity, _LineFalloff;
             float _SteppedFPS, _LineSpeedX, _LineSpeedY, _LineScaleX, _LineScaleY, _AspectRatio;
+            float _AnimTime, _UseCustomTime;
             float4 _Center, _ClipRect;
             struct Attributes
             {
@@ -116,7 +119,8 @@ Shader "LOTBA/UI/Radial Speed Lines"
                 float dist = length(radial);
                 float angle = atan2(radial.y,radial.x) * 0.159154943 + 0.5;
                 float fps = max(_SteppedFPS,1.0);
-                float time = floor(_Time.y * fps) / fps;
+                float animTime = lerp(_Time.y, _AnimTime, _UseCustomTime);
+                float time = floor(animTime * fps) / fps;
                 float period = max(floor(_LineScaleY + 0.5),1.0);
                 float angularPosition = angle * period + time * _LineSpeedY;
                 // Each angular cell has a stable spine. Noise varies along its length,
@@ -149,7 +153,8 @@ Shader "LOTBA/UI/Radial Speed Lines"
                 if (_RainOpacity > 0.0h)
                 {
                     float2 rainUV = input.uv * float2(1.6 * max(_AspectRatio, 0.4), 1.6);
-                    rainUV += float2(-0.27, 1.0) * (_Time.y * _RainSpeed);
+                    float rainTime = lerp(_Time.y, _AnimTime, _UseCustomTime);
+                    rainUV += float2(-0.27, 1.0) * (rainTime * _RainSpeed);
                     rain = tex2D(_RainMask, rainUV).r * _RainOpacity * _RainColor.a;
                 }
                 half rainAlpha = rain * (1.0h - lineAlpha);
