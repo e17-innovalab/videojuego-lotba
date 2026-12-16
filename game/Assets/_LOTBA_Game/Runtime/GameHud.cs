@@ -11,6 +11,8 @@ namespace Lotba.Game
         [SerializeField] private GameObject readyPanel, pausePanel, resultPanel, raceHud, controls, settingsPanel;
         [SerializeField] private GameObject readyMenuButtons;
         [SerializeField] private UnityEngine.UI.Button start, retry, menu, pause, resume, brake, pauseMenu, exit;
+        [SerializeField] private UnityEngine.UI.Button guestStart;
+        public event Action GuestStartRequested;
         [SerializeField] private UnityEngine.UI.Button[] configurationButtons;
         [SerializeField] private UnityEngine.UI.Button closeSettings, soundButton, vibrationButton;
         [SerializeField] private TMPro.TMP_Text soundLabel, vibrationLabel;
@@ -81,6 +83,9 @@ namespace Lotba.Game
         [SerializeField] private RunTelemetryPanel telemetryPanel;
         [SerializeField] private JourneyAdminPanel journeyAdminPanel;
         [SerializeField] private UnityEngine.UI.Button journeyAdminButton;
+        [SerializeField] private GameObject activeJourneyBadge;
+        [SerializeField] private TMPro.TMP_Text activeJourneyLabel;
+        private bool hasActiveJourney;
         public bool TelemetryOpen => telemetryPanel != null && telemetryPanel.IsOpen;
         public bool JourneyAdminOpen => journeyAdminPanel != null && journeyAdminPanel.gameObject.activeInHierarchy;
         public void CloseTelemetry() => telemetryPanel?.Close();
@@ -127,6 +132,7 @@ namespace Lotba.Game
             exit.gameObject.SetActive(Application.platform != RuntimePlatform.WebGLPlayer);
             exit.onClick.AddListener(ExitGame);
             start.onClick.AddListener(() => StartRequested?.Invoke()); retry.onClick.AddListener(() => StartRequested?.Invoke());
+            if (guestStart != null) guestStart.onClick.AddListener(() => GuestStartRequested?.Invoke());
             pauseMenu.onClick.AddListener(() => MenuRequested?.Invoke());
             menu.onClick.AddListener(() => MenuRequested?.Invoke());
             pause.onClick.AddListener(() => PauseRequested?.Invoke()); resume.onClick.AddListener(() => PauseRequested?.Invoke());
@@ -334,11 +340,23 @@ namespace Lotba.Game
         }
         public void OpenSettings()
         {
+            CloseRanking();
             if (settingsPanel != null) settingsPanel.transform.SetAsLastSibling();
             SettingsOpen = true;
         }
-        public void InitializeJourneyAdmin(SessionReportTransport transport, JourneySession journey, Action continueAction, Action finishAction) =>
+        public void InitializeJourneyAdmin(SessionReportTransport transport, JourneySession journey, Action continueAction, Action finishAction)
+        {
             journeyAdminPanel?.Initialize(transport, journey, continueAction, finishAction);
+            SetActiveJourney(journey);
+        }
+        public void SetActiveJourney(JourneySession journey)
+        {
+            hasActiveJourney = journey != null && !string.IsNullOrWhiteSpace(journey.schoolName);
+            if (activeJourneyLabel != null)
+                activeJourneyLabel.text = hasActiveJourney ? journey.schoolName.Trim() : string.Empty;
+            if (activeJourneyBadge != null && !hasActiveJourney)
+                activeJourneyBadge.SetActive(false);
+        }
         public void OpenJourneyAdmin() => journeyAdminPanel?.Open();
         public void CloseJourneyAdmin() => journeyAdminPanel?.CloseToMenu();
         public void SetQuality(string label, bool canChange)
@@ -361,19 +379,32 @@ namespace Lotba.Game
             bool openingEnding = finished && !endingBackground.gameObject.activeSelf;
             if (finished) SettingsOpen = false;
             bool ready = session.State == RunState.Ready;
-            bool showReadyMenu = ready && !SettingsOpen && !RankingOpen && !JourneyAdminOpen;
+            bool secondaryPanelOpen = SettingsOpen || RankingOpen;
+            bool showReadyMenu = ready && !secondaryPanelOpen && !JourneyAdminOpen;
             readyPanel.SetActive(ready);
-            mainMenuScreen.SetActive(ready);
+            mainMenuScreen.SetActive(ready && !secondaryPanelOpen);
             if (start != null) start.gameObject.SetActive(showReadyMenu);
+            if (guestStart != null) guestStart.gameObject.SetActive(showReadyMenu);
             if (readyMenuButtons != null) readyMenuButtons.SetActive(showReadyMenu);
             if (journeyAdminButton != null) journeyAdminButton.gameObject.SetActive(showReadyMenu);
+            if (activeJourneyBadge != null) activeJourneyBadge.SetActive(showReadyMenu && hasActiveJourney);
             UpdateDevelopmentLauncher(ready, showReadyMenu);
-            bool showPause = session.State == RunState.Paused && !SettingsOpen;
-            bool showOffer = running && session.OfferPending && !DecisionCountdownVisible;
+            bool showPause = session.State == RunState.Paused && !secondaryPanelOpen && !DecisionCountdownVisible;
+            bool showOffer = running && session.OfferPending && !secondaryPanelOpen && !DecisionCountdownVisible;
+            bool showShade = showPause || showOffer || (!ready && secondaryPanelOpen);
             pausePanel.SetActive(showPause);
-            if (modalShade != null) modalShade.SetActive(showPause || showOffer);
-            pauseScreen.SetActive(showPause || showOffer);
+            if (modalShade != null) modalShade.SetActive(showShade);
+            pauseScreen.SetActive(showShade);
             settingsPanel.SetActive(SettingsOpen);
+            if (secondaryPanelOpen)
+            {
+                EnsureOrderedAtFront(showShade ? pauseScreen.transform : null,
+                    SettingsOpen ? settingsPanel.transform : rankingOverlay);
+            }
+            else if (showPause)
+            {
+                EnsureOrderedAtFront(null, pauseScreen.transform);
+            }
             telemetryPanel?.SetReport(finished ? session.Telemetry : null);
             if (finished)
                 RenderEnding(session, openingEnding, settings);
@@ -385,7 +416,7 @@ namespace Lotba.Game
             if (scoreCounterRoot != null) scoreCounterRoot.SetActive(!session.RecoveryActive);
             if (gemCounterRoot != null) gemCounterRoot.SetActive(!session.RecoveryActive);
             if (brakeProgressView != null)
-                brakeProgressView.Render(active && !SettingsOpen && session.BrakeMode == BrakingMode.HoldToStop, session.BrakeProgress);
+                brakeProgressView.Render(active && session.BrakeMode == BrakingMode.HoldToStop, session.BrakeProgress);
             turboButton.interactable = running && !SettingsOpen && session.CanActivateTurbo;
             turboFill.fillAmount = session.TurboChargeProgress;
             turboBolt.enabled = turboButton.interactable && turboBolt.sprite != null;
@@ -465,6 +496,33 @@ namespace Lotba.Game
                 if (resultRows.Length > 5 && resultRows[5] != null)
                     resultRows[5].text = $"Racha máxima {ResultHighlight($"×{session.BestPinkGemStreak}", settings.Brand.Yellow)}";
             }
+        }
+
+        private static void EnsureOrderedAtFront(Transform behind, Transform front)
+        {
+            if (front == null) return;
+            Transform frontLayer = front;
+            if (behind != null && behind.parent != null)
+            {
+                while (frontLayer != null && frontLayer.parent != behind.parent)
+                    frontLayer = frontLayer.parent;
+                if (frontLayer == null) return;
+                int lastIndex = behind.parent.childCount - 1;
+                if (behind.GetSiblingIndex() != lastIndex - 1 || frontLayer.GetSiblingIndex() != lastIndex)
+                {
+                    behind.SetAsLastSibling();
+                    frontLayer.SetAsLastSibling();
+                }
+            }
+            else if (frontLayer.parent != null)
+            {
+                int lastIndex = frontLayer.parent.childCount - 1;
+                if (frontLayer.GetSiblingIndex() != lastIndex)
+                    frontLayer.SetAsLastSibling();
+            }
+
+            if (front != frontLayer && front.parent != null && front.GetSiblingIndex() < front.parent.childCount - 1)
+                front.SetAsLastSibling();
         }
 
         private static string RunLossNarrative(RunSession session)

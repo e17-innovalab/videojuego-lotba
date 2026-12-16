@@ -20,6 +20,7 @@ namespace Lotba.Game
         private RouteDefinition humedalesApproachRoute;
 #endif
         private JourneySession journeySession;
+        private bool guestMode;
         private float nextReportSaveAttempt;
         private bool startRequested, brakeRequested, jumpRequested, pauseRequested, menuRequested, sessionReportSaved;
         private const float EndingEffectsFadeSeconds = .65f;
@@ -31,8 +32,8 @@ namespace Lotba.Game
         private bool? speedChoiceRequested;
         private bool recoveryChoiceRequested;
         private bool? queuedSpeedChoice;
-        private bool queuedRecoveryChoice, decisionCountdownActive, decisionChoiceReady;
-        private float decisionCountdownRemaining;
+        private bool queuedRecoveryChoice, decisionCountdownActive, decisionChoiceReady, resumeCountdownActive;
+        private float decisionCountdownRemaining, resumeCountdownRemaining;
         private string previousRecoveryOutcome;
         private bool muted, trackingSwipe;
         private const string QualityPreference = "Lotba.CityRush.Quality";
@@ -69,6 +70,7 @@ namespace Lotba.Game
             world.ConfigurePickupEffects(UseBoostCamera);
             world.ConfigureGemGlow(IsHighQuality);
             hud.StartRequested += RequestStart; hud.JourneyAdminRequested += hud.OpenJourneyAdmin; hud.BrakeRequested += RequestBrake;
+            hud.GuestStartRequested += RequestGuestStart;
             hud.PauseRequested += RequestPause; hud.MenuRequested += RequestMenu;
             hud.SoundRequested += ToggleSound; hud.SettingsRequested += OpenSettings;
             hud.MusicVolumeRequested += audioFeedback.SetMusicLevel;
@@ -169,15 +171,25 @@ namespace Lotba.Game
             {
                 if (pauseRequested)
                 {
-                    if (session.State == RunState.Paused) { session.Resume(); }
+                    if (session.State == RunState.Paused)
+                    {
+                        if (!resumeCountdownActive)
+                        {
+                            resumeCountdownActive = true;
+                            resumeCountdownRemaining = settings.DecisionCountdownSeconds;
+                            hud.ShowDecisionCountdown(true, Mathf.CeilToInt(resumeCountdownRemaining));
+                        }
+                    }
                     else
                     {
                         session.Pause();
+                        hud.ShowDecisionCountdown(false, 0);
                         audioFeedback.Stop();
                         devices.CancelFeedback();
                         Debug.Log($"[PAUSA] Metro: {session.Distance:F1}m · Semilla: {settings.Seed} · Velocidad: {session.Speed:F1}m/s");
                     }
                 }
+                AdvanceResumeCountdown(Time.unscaledDeltaTime, Application.isFocused);
                 if (!decisionCountdownActive && !decisionChoiceReady && session.State == RunState.Running)
                 {
                     if (speedChoiceRequested.HasValue)
@@ -357,8 +369,8 @@ namespace Lotba.Game
             sessionReportSaved = false;
             nextReportSaveAttempt = 0f;
             previousRecoveryOutcome = null;
-            queuedSpeedChoice = null; queuedRecoveryChoice = decisionCountdownActive = decisionChoiceReady = false;
-            decisionCountdownRemaining = 0f; hud.ShowDecisionCountdown(false, 0);
+            queuedSpeedChoice = null; queuedRecoveryChoice = decisionCountdownActive = decisionChoiceReady = resumeCountdownActive = false;
+            decisionCountdownRemaining = resumeCountdownRemaining = 0f; hud.ShowDecisionCountdown(false, 0);
             session = new RunSession(settings, world.Route); world.ResetTrack(); hud.ResetView(); audioFeedback.Stop(); devices.CancelFeedback(); trackingSwipe = false;
             if (start) StartRun();
             else
@@ -430,6 +442,11 @@ namespace Lotba.Game
         }
         private void RequestStart()
         {
+            if (guestMode && session.State == RunState.Finished)
+            {
+                RequestGuestStart();
+                return;
+            }
 #if UNITY_EDITOR
             if (humedalesPlaytestRoute != null)
             {
@@ -438,11 +455,20 @@ namespace Lotba.Game
             }
 #endif
             journeySession = JourneySessionStore.Load();
+            guestMode = false;
+            hud.SetActiveJourney(journeySession);
             if (journeySession == null)
             {
                 hud.OpenJourneyAdmin();
                 return;
             }
+            startRequested = true;
+        }
+        private void RequestGuestStart()
+        {
+            if (session.State != RunState.Ready && session.State != RunState.Finished) return;
+            guestMode = true;
+            journeySession = JourneySession.CreateGuest();
             startRequested = true;
         }
         private void RequestBrake() => brakeRequested = true;
@@ -469,20 +495,46 @@ namespace Lotba.Game
             decisionCountdownActive = true;
             hud.ShowDecisionCountdown(true, Mathf.CeilToInt(decisionCountdownRemaining), queuedRecoveryChoice);
         }
+        private void AdvanceResumeCountdown(float deltaTime, bool hasFocus)
+        {
+            if (!resumeCountdownActive) return;
+            if (session.State != RunState.Paused || hud.SettingsOpen || !hasFocus)
+            {
+                CancelResumeCountdown();
+                return;
+            }
+            resumeCountdownRemaining -= Mathf.Max(0f, deltaTime);
+            if (resumeCountdownRemaining <= 0f)
+            {
+                CancelResumeCountdown();
+                session.Resume();
+            }
+            else hud.ShowDecisionCountdown(true, Mathf.CeilToInt(resumeCountdownRemaining));
+        }
+        private void CancelResumeCountdown()
+        {
+            if (!resumeCountdownActive) return;
+            resumeCountdownActive = false;
+            resumeCountdownRemaining = 0f;
+            hud.ShowDecisionCountdown(false, 0);
+        }
         private void RequestPause() { if (!hud.SettingsOpen) pauseRequested = true; }
         private void RequestMenu() => menuRequested = true;
         private void ContinueJourney()
         {
             journeySession = JourneySessionStore.Load();
+            hud.SetActiveJourney(journeySession);
             hud.CloseJourneyAdmin();
         }
         private void CloseJourney()
         {
             journeySession = JourneySessionStore.Load();
+            hud.SetActiveJourney(journeySession);
         }
         private void RequestLane(int direction) => laneRequested = direction;
         private void OpenSettings()
         {
+            CancelResumeCountdown();
             if (session.State == RunState.Running) session.Pause();
             hud.OpenSettings(); devices.CancelFeedback(); audioFeedback.Stop();
         }
@@ -537,7 +589,9 @@ namespace Lotba.Game
         private void PauseForFocus()
         {
             if (session == null) return;
+            CancelResumeCountdown();
             session.Pause(); trackingSwipe = false; laneRequested = 0; jumpRequested = false;
+            hud.ShowDecisionCountdown(false, 0);
             devices.CancelFeedback(); audioFeedback.Stop();
         }
 
@@ -548,6 +602,7 @@ namespace Lotba.Game
 #endif
             if (hud == null) return;
             hud.StartRequested -= RequestStart; hud.JourneyAdminRequested -= hud.OpenJourneyAdmin; hud.BrakeRequested -= RequestBrake;
+            hud.GuestStartRequested -= RequestGuestStart;
             hud.PauseRequested -= RequestPause; hud.MenuRequested -= RequestMenu;
             hud.SoundRequested -= ToggleSound; hud.SettingsRequested -= OpenSettings;
             hud.MusicVolumeRequested -= audioFeedback.SetMusicLevel;

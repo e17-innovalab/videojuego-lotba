@@ -7,6 +7,18 @@ namespace Lotba.Game
     [Serializable]
     public sealed class JourneySession
     {
+        public const string GuestName = "Invitado";
+
+        /// <summary>Run-local context; never replaces the persisted school visit.</summary>
+        public static JourneySession CreateGuest() => new JourneySession
+        {
+            journeyId = Guid.NewGuid().ToString("N"),
+            schoolName = GuestName,
+            schoolShift = string.Empty,
+            schoolDate = DateTime.Now.ToString("yyyy-MM-dd"),
+            startedAtUtc = DateTime.UtcNow.ToString("O")
+        };
+
         public string journeyId;
         public string schoolName;
         public string schoolShift;

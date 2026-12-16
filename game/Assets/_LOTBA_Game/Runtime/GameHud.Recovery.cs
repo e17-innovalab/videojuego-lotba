@@ -35,7 +35,7 @@ namespace Lotba.Game
         }
         private void RenderRecovery(RunSession session, GameSettings settings)
         {
-            bool running = session.State == RunState.Running && !SettingsOpen;
+            bool running = session.State == RunState.Running && !SettingsOpen && !RankingOpen;
             if (decisionCountdownView == null && settings.DecisionCountdownPrefab != null)
             {
                 decisionCountdownView = Instantiate(settings.DecisionCountdownPrefab, speedOffer.parent, false);
@@ -68,7 +68,7 @@ namespace Lotba.Game
             }
             if (transitionView == null)
             {
-                RenderDecisionCountdown(running);
+                RenderDecisionCountdown(running || session.State == RunState.Paused);
                 return;
             }
             bool canAfford = session.UpgradeCost == 0 || session.CanBuyUpgrade;
@@ -80,13 +80,16 @@ namespace Lotba.Game
             bool canRecover = session.HasRecoveryLoss && (session.PendingRecoveryPoints > 0 || session.PendingRecoveryGems > 0);
             string recoveryCopy = $"<b>RECUPERAR</b>\n<size=75%>Atajo nocturno</size>\n<color=#FFD500>+{Resources(session.PendingRecoveryPoints, session.PendingRecoveryGems)}</color>";
 
-            transitionView.Setup(running && session.OfferPending && !decisionCountdownVisible,
+            bool showDecision = running && session.OfferPending && !decisionCountdownVisible;
+            transitionView.Setup(showDecision,
                 "ELEGÍ TU RITMO",
                 continueCopy, purchaseCopy, canAfford, showAlmost, "¡CASI!", canRecover, recoveryCopy,
                 session.UpgradeCost, session.GemBalance, session.PendingRecoveryPoints, session.PendingRecoveryGems);
+            if (showDecision)
+                EnsureOrderedAtFront(pauseScreen != null ? pauseScreen.transform : null, transitionView.transform);
 
             transitionView.Notice(false, null);
-            RenderDecisionCountdown(running);
+            RenderDecisionCountdown(running || session.State == RunState.Paused);
             if (previousRecoveryOutcome != session.RecoveryOutcome)
             {
                 previousRecoveryOutcome = session.RecoveryOutcome;
@@ -119,16 +122,11 @@ namespace Lotba.Game
                 !result && showLoss, collisionCopy);
         }
 
-        private void RenderDecisionCountdown(bool running)
+        private void RenderDecisionCountdown(bool canShow)
         {
             if (decisionCountdownView == null) return;
-            if (decisionCountdownVisible && running)
-            {
-                string message = decisionCountdownRecovery
-                    ? "ENTRANDO EN ZONA DE RECUPERO"
-                    : "LA PARTIDA COMIENZA EN";
-                decisionCountdownView.Show(message, decisionCountdownNumber);
-            }
+            if (decisionCountdownVisible && canShow)
+                decisionCountdownView.Show(decisionCountdownRecovery, decisionCountdownNumber);
             else decisionCountdownView.Hide();
         }
 
