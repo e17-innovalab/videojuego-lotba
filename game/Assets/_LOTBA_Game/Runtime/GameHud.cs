@@ -73,7 +73,10 @@ namespace Lotba.Game
         private Vector2 milestoneFillEnd, milestoneRiderMin, milestoneRiderMax;
         [SerializeField] private UnityEngine.UI.Button turboButton;
         [SerializeField] private UnityEngine.UI.Image turboFill;
-        [SerializeField] private UnityEngine.UI.Image turboBolt;
+        [SerializeField] private GameObject turboGlow;
+        [SerializeField] private UiBreathingScale turboPulse;
+        private UiContinuousSpin[] turboGlowSpins;
+        private UiBreathingScale turboGlowPulse;
         private Vector3 scoreRestScale;
         private HeldButtonInput brakeHoldInput;
         private BrakeProgressView brakeProgressView;
@@ -102,6 +105,11 @@ namespace Lotba.Game
             gemCounterRoot = gems != null && gems.transform.parent != null ? gems.transform.parent.gameObject : null;
             brakeHoldInput = brake.GetComponent<HeldButtonInput>();
             brakeProgressView = brake.GetComponentInChildren<BrakeProgressView>(true);
+            if (turboGlow != null)
+            {
+                turboGlowSpins = turboGlow.GetComponentsInChildren<UiContinuousSpin>(true);
+                turboGlowPulse = turboGlow.GetComponent<UiBreathingScale>();
+            }
             BindResponsiveWidths();
             ApplyIdentity();
             wordBannerVisiblePosition = wordBanner.anchoredPosition;
@@ -420,7 +428,21 @@ namespace Lotba.Game
                 brakeProgressView.Render(active && session.BrakeMode == BrakingMode.HoldToStop, session.BrakeProgress);
             turboButton.interactable = running && !SettingsOpen && session.CanActivateTurbo;
             turboFill.fillAmount = session.TurboChargeProgress;
-            turboBolt.enabled = turboButton.interactable && turboBolt.sprite != null;
+            bool turboReady = active && !session.BoostActive && !session.RecoveryActive && session.TurboChargeProgress >= 1f;
+            bool turboFrozen = !turboButton.interactable;
+            if (turboGlow != null)
+            {
+                turboGlow.SetActive(turboReady);
+                if (turboGlowPulse != null) turboGlowPulse.Paused = turboFrozen;
+                if (turboGlowSpins != null)
+                    for (int i = 0; i < turboGlowSpins.Length; i++)
+                        turboGlowSpins[i].Paused = turboFrozen;
+            }
+            if (turboPulse != null)
+            {
+                turboPulse.Paused = turboReady && turboFrozen;
+                turboPulse.enabled = turboReady;
+            }
 
             if (boostSpeedLines != null) boostSpeedLines.Render(settings, session, showBoostLines);
             RenderWordBanner(running);

@@ -13,6 +13,7 @@ namespace Lotba.Game
         private Vector3 restingScale;
         private float elapsed;
         private bool capturedScale;
+        public bool Paused { get; set; }
 
         private void OnEnable()
         {
@@ -23,7 +24,7 @@ namespace Lotba.Game
 
         private void Update()
         {
-            if (!capturedScale || target == null) return;
+            if (!capturedScale || target == null || Paused) return;
             float duration = Mathf.Max(.1f, cycleSeconds);
             elapsed = Mathf.Repeat(elapsed + Time.unscaledDeltaTime, duration);
             float breath = .5f - .5f * Mathf.Cos(elapsed / duration * Mathf.PI * 2f);
