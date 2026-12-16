@@ -71,6 +71,7 @@ namespace Lotba.Game
             world.ConfigureGemGlow(IsHighQuality);
             hud.StartRequested += RequestStart; hud.JourneyAdminRequested += hud.OpenJourneyAdmin; hud.BrakeRequested += RequestBrake;
             hud.GuestStartRequested += RequestGuestStart;
+            hud.HowToPlayConfirmed += ConfirmHowToPlay;
             hud.PauseRequested += RequestPause; hud.MenuRequested += RequestMenu;
             hud.SoundRequested += ToggleSound; hud.SettingsRequested += OpenSettings;
             hud.MusicVolumeRequested += audioFeedback.SetMusicLevel;
@@ -123,6 +124,11 @@ namespace Lotba.Game
             if (hud.TelemetryOpen)
             {
                 if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) hud.CloseTelemetry();
+                return;
+            }
+            if (hud.HowToPlayOpen)
+            {
+                if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame) hud.CloseHowToPlay();
                 return;
             }
             if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame) RequestBrake();
@@ -475,6 +481,11 @@ namespace Lotba.Game
                 hud.OpenJourneyAdmin();
                 return;
             }
+            if (session.State == RunState.Ready)
+            {
+                hud.OpenHowToPlay();
+                return;
+            }
             startRequested = true;
         }
         private void RequestGuestStart()
@@ -482,7 +493,17 @@ namespace Lotba.Game
             if (session.State != RunState.Ready && session.State != RunState.Finished) return;
             guestMode = true;
             journeySession = JourneySession.CreateGuest();
+            if (session.State == RunState.Ready)
+            {
+                hud.OpenHowToPlay();
+                return;
+            }
             startRequested = true;
+        }
+        private void ConfirmHowToPlay()
+        {
+            hud.CloseHowToPlay();
+            if (session.State == RunState.Ready) startRequested = true;
         }
         private void RequestBrake() => brakeRequested = true;
         public void RequestOverloadEnd() => overloadRequested = true;
@@ -618,6 +639,7 @@ namespace Lotba.Game
             if (hud == null) return;
             hud.StartRequested -= RequestStart; hud.JourneyAdminRequested -= hud.OpenJourneyAdmin; hud.BrakeRequested -= RequestBrake;
             hud.GuestStartRequested -= RequestGuestStart;
+            hud.HowToPlayConfirmed -= ConfirmHowToPlay;
             hud.PauseRequested -= RequestPause; hud.MenuRequested -= RequestMenu;
             hud.SoundRequested -= ToggleSound; hud.SettingsRequested -= OpenSettings;
             hud.MusicVolumeRequested -= audioFeedback.SetMusicLevel;

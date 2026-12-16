@@ -9,6 +9,8 @@ namespace Lotba.Game
         [SerializeField] private TMPro.TMP_Text developmentLabel, identityFooter, buildVersion;
         [SerializeField] private GameObject mainMenuScreen, raceScreen, pauseScreen;
         [SerializeField] private GameObject readyPanel, pausePanel, resultPanel, raceHud, controls, settingsPanel;
+        [SerializeField] private GameObject howToPlayPanel;
+        [SerializeField] private UnityEngine.UI.Button howToPlayContinueButton;
         [SerializeField] private GameObject readyMenuButtons;
         [SerializeField] private UnityEngine.UI.Button start, retry, menu, pause, resume, brake, pauseMenu, exit;
         [SerializeField] private UnityEngine.UI.Button guestStart;
@@ -114,6 +116,8 @@ namespace Lotba.Game
         public bool BrakeHeld => brakeHoldInput != null && brakeHoldInput.IsHeld && brake.isActiveAndEnabled && brake.IsInteractable();
         public void ClearBrakeHold() => brakeHoldInput?.Clear();
         public bool SettingsOpen { get; private set; }
+        public bool HowToPlayOpen => howToPlayPanel != null && howToPlayPanel.activeSelf;
+        public event Action HowToPlayConfirmed;
         [SerializeField] private RunTelemetryPanel telemetryPanel;
         [SerializeField] private JourneyAdminPanel journeyAdminPanel;
         [SerializeField] private UnityEngine.UI.Button journeyAdminButton;
@@ -184,6 +188,8 @@ namespace Lotba.Game
             endingContinueButton.onClick.AddListener(ContinueEnding);
             foreach (var button in configurationButtons) button.onClick.AddListener(() => SettingsRequested?.Invoke());
             closeSettings.onClick.AddListener(() => SettingsOpen = false);
+            if (howToPlayContinueButton != null)
+                howToPlayContinueButton.onClick.AddListener(() => HowToPlayConfirmed?.Invoke());
             soundButton.onClick.AddListener(() => SoundRequested?.Invoke());
             musicVolumeSlider.onValueChanged.AddListener(value => MusicVolumeRequested?.Invoke(value));
             effectsVolumeSlider.onValueChanged.AddListener(value => EffectsVolumeRequested?.Invoke(value));
@@ -199,6 +205,7 @@ namespace Lotba.Game
             raceScreen.SetActive(false);
             pauseScreen.SetActive(false);
             settingsPanel.SetActive(false);
+            if (howToPlayPanel != null) howToPlayPanel.SetActive(false);
             endingBackground.gameObject.SetActive(false);
             resultPanel.SetActive(false);
             CloseRanking();
@@ -215,6 +222,8 @@ namespace Lotba.Game
             ReadablePanelWidth.Wrap(pausePanel != null ? pausePanel.transform as RectTransform : null);
             ReadablePanelWidth.Wrap(resultPanel != null ? resultPanel.transform as RectTransform : null);
             ReadablePanelWidth.Wrap(settingsPanel != null ? settingsPanel.transform.Find("Marco") as RectTransform : null);
+            if (howToPlayPanel != null)
+                ReadablePanelWidth.Wrap(howToPlayPanel.transform.Find("Marco") as RectTransform);
             ReadablePanelWidth.Wrap(rankingCard);
             if (developmentOverlay != null)
                 ReadablePanelWidth.Wrap(developmentOverlay.transform.Find("Card") as RectTransform);
@@ -477,6 +486,20 @@ namespace Lotba.Game
             wordBanner.anchoredPosition = new Vector2(wordBannerVisiblePosition.x,
                 Mathf.SmoothStep(hiddenY, wordBannerVisiblePosition.y, slide));
         }
+        public void OpenHowToPlay()
+        {
+            CloseRanking();
+            SettingsOpen = false;
+            if (howToPlayPanel != null)
+            {
+                howToPlayPanel.SetActive(true);
+                howToPlayPanel.transform.SetAsLastSibling();
+            }
+        }
+        public void CloseHowToPlay()
+        {
+            if (howToPlayPanel != null) howToPlayPanel.SetActive(false);
+        }
         public void OpenSettings()
         {
             CloseRanking();
@@ -518,10 +541,11 @@ namespace Lotba.Game
             bool openingEnding = finished && !endingBackground.gameObject.activeSelf;
             if (finished) SettingsOpen = false;
             bool ready = session.State == RunState.Ready;
+            if (!ready && HowToPlayOpen) CloseHowToPlay();
             bool secondaryPanelOpen = SettingsOpen || RankingOpen;
-            bool showReadyMenu = ready && !secondaryPanelOpen && !JourneyAdminOpen;
+            bool showReadyMenu = ready && !secondaryPanelOpen && !JourneyAdminOpen && !HowToPlayOpen;
             readyPanel.SetActive(ready);
-            mainMenuScreen.SetActive(ready && !secondaryPanelOpen);
+            mainMenuScreen.SetActive(ready && !secondaryPanelOpen && !HowToPlayOpen);
             if (start != null) start.gameObject.SetActive(showReadyMenu);
             if (guestStart != null) guestStart.gameObject.SetActive(showReadyMenu);
             if (readyMenuButtons != null) readyMenuButtons.SetActive(showReadyMenu);

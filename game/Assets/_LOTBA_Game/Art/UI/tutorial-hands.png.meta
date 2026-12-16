@@ -1,0 +1,254 @@
+fileFormatVersion: 2
+guid: 67a81b6d26c635d40aa929e5b87b5f37
+TextureImporter:
+  internalIDToNameTable: []
+  externalObjects: {}
+  serializedVersion: 13
+  mipmaps:
+    mipMapMode: 0
+    enableMipMap: 0
+    sRGBTexture: 1
+    linearTexture: 0
+    fadeOut: 0
+    borderMipMap: 0
+    mipMapsPreserveCoverage: 0
+    alphaTestReferenceValue: 0.5
+    mipMapFadeDistanceStart: 1
+    mipMapFadeDistanceEnd: 3
+  bumpmap:
+    convertToNormalMap: 0
+    externalNormalMap: 0
+    heightScale: 0.25
+    normalMapFilter: 0
+    flipGreenChannel: 0
+  isReadable: 0
+  streamingMipmaps: 0
+  streamingMipmapsPriority: 0
+  vTOnly: 0
+  ignoreMipmapLimit: 0
+  grayScaleToAlpha: 0
+  generateCubemap: 6
+  cubemapConvolution: 0
+  seamlessCubemap: 0
+  textureFormat: 1
+  maxTextureSize: 2048
+  textureSettings:
+    serializedVersion: 2
+    filterMode: 1
+    aniso: 1
+    mipBias: 0
+    wrapU: 1
+    wrapV: 1
+    wrapW: 0
+  nPOTScale: 0
+  lightmap: 0
+  compressionQuality: 50
+  spriteMode: 2
+  spriteExtrude: 1
+  spriteMeshType: 1
+  alignment: 0
+  spritePivot: {x: 0.5, y: 0.5}
+  spritePixelsToUnits: 100
+  spriteBorder: {x: 0, y: 0, z: 0, w: 0}
+  spriteGenerateFallbackPhysicsShape: 1
+  alphaUsage: 1
+  alphaIsTransparency: 1
+  spriteTessellationDetail: -1
+  textureType: 8
+  textureShape: 1
+  singleChannelComponent: 0
+  flipbookRows: 1
+  flipbookColumns: 1
+  maxTextureSizeSet: 0
+  compressionQualitySet: 0
+  textureFormatSet: 0
+  ignorePngGamma: 0
+  applyGammaDecoding: 0
+  swizzle: 50462976
+  cookieLightType: 0
+  platformSettings:
+  - serializedVersion: 4
+    buildTarget: DefaultTexturePlatform
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Standalone
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: Android
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  - serializedVersion: 4
+    buildTarget: WebGL
+    maxTextureSize: 2048
+    resizeAlgorithm: 0
+    textureFormat: -1
+    textureCompression: 1
+    compressionQuality: 50
+    crunchedCompression: 0
+    allowsAlphaSplitting: 0
+    overridden: 0
+    ignorePlatformSupport: 0
+    androidETC2FallbackOverride: 0
+    forceMaximumCompressionQuality_BC6H_BC7: 0
+  spriteSheet:
+    serializedVersion: 2
+    sprites:
+    - serializedVersion: 2
+      name: Three-Panel Mobile Gameplay Controls_0
+      rect:
+        serializedVersion: 2
+        x: 21
+        y: 76
+        width: 775
+        height: 552
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 86cc40d1b634d0242831255b45d21fda
+      internalID: -1887823403
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Three-Panel Mobile Gameplay Controls_2
+      rect:
+        serializedVersion: 2
+        x: 903
+        y: 57
+        width: 494
+        height: 570
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 1da198d0414d97e4b8a399c93ef9cfcb
+      internalID: 2022990725
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    - serializedVersion: 2
+      name: Three-Panel Mobile Gameplay Controls_3
+      rect:
+        serializedVersion: 2
+        x: 1503
+        y: 45
+        width: 621
+        height: 576
+      alignment: 0
+      pivot: {x: 0.5, y: 0.5}
+      border: {x: 0, y: 0, z: 0, w: 0}
+      customData: 
+      outline: []
+      physicsShape: []
+      tessellationDetail: 0
+      bones: []
+      spriteID: 12a50ea2a04b9c14fbabcd3746840624
+      internalID: -511648112
+      vertices: []
+      indices: 
+      edges: []
+      weights: []
+    outline: []
+    customData: 
+    physicsShape: []
+    bones: []
+    spriteID: 9a4fcc07b0c00804cabffa0fbabdcb27
+    internalID: 0
+    vertices: []
+    indices: 
+    edges: []
+    weights: []
+    secondaryTextures: []
+    spriteCustomMetadata:
+      entries:
+      - key: SpriteEditor.SliceSettings
+        value: '{"sliceOnImport":false,"gridCellCount":{"x":3.0,"y":1.0},"gridSpriteSize":{"x":64.0,"y":64.0},"gridSpriteOffset":{"x":0.0,"y":0.0},"gridSpritePadding":{"x":0.0,"y":0.0},"pivot":{"x":0.5,"y":0.5},"pivotPixels":{"x":0.0,"y":0.0},"autoSlicingMethod":0,"spriteAlignment":0,"pivotUnitMode":0,"slicingType":0,"keepEmptyRects":false,"isAlternate":false}'
+    nameFileIdTable:
+      Three-Panel Mobile Gameplay Controls_0: -1887823403
+      Three-Panel Mobile Gameplay Controls_1: -1050523928
+      Three-Panel Mobile Gameplay Controls_10: 1479067636
+      Three-Panel Mobile Gameplay Controls_11: -422150551
+      Three-Panel Mobile Gameplay Controls_12: -1239121768
+      Three-Panel Mobile Gameplay Controls_13: 1743830901
+      Three-Panel Mobile Gameplay Controls_14: -1486229429
+      Three-Panel Mobile Gameplay Controls_15: -1883971063
+      Three-Panel Mobile Gameplay Controls_16: -994980561
+      Three-Panel Mobile Gameplay Controls_17: -1968669907
+      Three-Panel Mobile Gameplay Controls_18: 1376616659
+      Three-Panel Mobile Gameplay Controls_19: -1856335583
+      Three-Panel Mobile Gameplay Controls_2: 2022990725
+      Three-Panel Mobile Gameplay Controls_20: 1860063419
+      Three-Panel Mobile Gameplay Controls_21: 369890945
+      Three-Panel Mobile Gameplay Controls_22: -1040714363
+      Three-Panel Mobile Gameplay Controls_23: -105033601
+      Three-Panel Mobile Gameplay Controls_24: -1098259144
+      Three-Panel Mobile Gameplay Controls_25: -980796240
+      Three-Panel Mobile Gameplay Controls_26: -1980706354
+      Three-Panel Mobile Gameplay Controls_27: 660777875
+      Three-Panel Mobile Gameplay Controls_28: 1746977509
+      Three-Panel Mobile Gameplay Controls_29: -422147569
+      Three-Panel Mobile Gameplay Controls_3: -511648112
+      Three-Panel Mobile Gameplay Controls_30: 773164993
+      Three-Panel Mobile Gameplay Controls_31: 2058754345
+      Three-Panel Mobile Gameplay Controls_32: 252827878
+      Three-Panel Mobile Gameplay Controls_33: 32388285
+      Three-Panel Mobile Gameplay Controls_34: 805173964
+      Three-Panel Mobile Gameplay Controls_35: -495648260
+      Three-Panel Mobile Gameplay Controls_36: 984446166
+      Three-Panel Mobile Gameplay Controls_37: -1841434302
+      Three-Panel Mobile Gameplay Controls_38: -813576922
+      Three-Panel Mobile Gameplay Controls_39: 1729909296
+      Three-Panel Mobile Gameplay Controls_4: -801629526
+      Three-Panel Mobile Gameplay Controls_40: 198363655
+      Three-Panel Mobile Gameplay Controls_41: -2085008042
+      Three-Panel Mobile Gameplay Controls_42: 511399657
+      Three-Panel Mobile Gameplay Controls_5: 479620746
+      Three-Panel Mobile Gameplay Controls_6: 1898467424
+      Three-Panel Mobile Gameplay Controls_7: -1732732365
+      Three-Panel Mobile Gameplay Controls_8: 2068122884
+      Three-Panel Mobile Gameplay Controls_9: 1042017962
+  mipmapLimitGroupName: 
+  pSDRemoveMatte: 0
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
