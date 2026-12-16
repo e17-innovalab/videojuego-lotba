@@ -479,10 +479,8 @@ MonoBehaviour:
   milestoneRider: {fileID: 9010849925670504858}
   turboButton: {fileID: 1324374241266720704}
   turboFill: {fileID: 8025172419192261043}
-  turboBolt: {fileID: 0}
   turboGlow: {fileID: 5075971258118370573}
   turboPulse: {fileID: 5622364414158295093}
-  turboBoltAnimation: {fileID: 0}
   telemetryPanel:
     openButton: {fileID: 5984245302454648574}
     copyButton: {fileID: 8595073009238591707}
@@ -15600,7 +15598,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7874025622000000001, guid: f6b55f6926974ea7b5036a971df31832, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -150
+      value: -194
       objectReference: {fileID: 0}
     - target: {fileID: 7874025622000000001, guid: f6b55f6926974ea7b5036a971df31832, type: 3}
       propertyPath: m_LocalEulerAnglesHint.x

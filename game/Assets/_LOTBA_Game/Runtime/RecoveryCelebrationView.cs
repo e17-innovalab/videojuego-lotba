@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Globalization;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -11,6 +12,8 @@ namespace Lotba.Game
     /// </summary>
     public sealed class RecoveryCelebrationView : MonoBehaviour
     {
+        private static readonly CultureInfo EsAr = CultureInfo.GetCultureInfo("es-AR");
+
         [Header("Referencias UI")]
         [SerializeField] private CanvasGroup canvasGroup;
         [SerializeField] private RectTransform dialogBox;
@@ -18,6 +21,10 @@ namespace Lotba.Game
         [SerializeField] private TextMeshProUGUI rewardText;
         [SerializeField] private TextMeshProUGUI subtitleText;
         [SerializeField] private Image iconImage;
+        [SerializeField] private GameObject pointsGroup;
+        [SerializeField] private TextMeshProUGUI pointsText;
+        [SerializeField] private GameObject gemsGroup;
+        [SerializeField] private TextMeshProUGUI gemsText;
 
         [Header("Efectos")]
         [SerializeField] private ParticleSystem celebrationParticles;
@@ -53,7 +60,14 @@ namespace Lotba.Game
         public void Show(long points, int gems, float duration = 3.2f)
         {
             gameObject.SetActive(true);
-            if (rewardText != null)
+            if (pointsGroup != null) pointsGroup.SetActive(points > 0);
+            if (pointsText != null && points > 0)
+                pointsText.text = $"+ {points.ToString("N0", EsAr)} PTS";
+            if (gemsGroup != null) gemsGroup.SetActive(gems > 0);
+            if (gemsText != null && gems > 0)
+                gemsText.text = gems == 1 ? "+ 1 GEMA" : $"+ {gems} GEMAS";
+
+            if (rewardText != null && pointsText == null && gemsText == null)
             {
                 if (points > 0 && gems > 0)
                     rewardText.text = $"+{points:N0} PUNTOS · +{gems} GEMAS";

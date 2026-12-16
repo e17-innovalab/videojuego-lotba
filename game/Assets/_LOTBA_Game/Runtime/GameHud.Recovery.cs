@@ -59,7 +59,8 @@ namespace Lotba.Game
                 recoveryViewSession = session; previousRecoveryOutcome = null; recoveryResultUntil = 0f;
                 previousCollisions = 0; collisionLossUntil = 0f;
             }
-            bool showRecoveryAnnouncement = session.RecoveryActive && running;
+            bool showRecoveryAnnouncement = running &&
+                (session.RecoveryActive || (decisionCountdownVisible && decisionCountdownRecovery));
             if (recoveryAnnouncementView != null)
             {
                 if (showRecoveryAnnouncement)
@@ -108,7 +109,7 @@ namespace Lotba.Game
                     if (missPopup == null && settings.RecoveryMissPrefab != null)
                         missPopup = Instantiate(settings.RecoveryMissPrefab, speedOffer.parent, false);
                     if (missPopup != null)
-                        missPopup.Show("Te faltó poco... La próxima seguro lo conseguís", 1.8f);
+                        missPopup.Show("¡Estuviste muy cerca!", 1.8f);
                 }
             }
             bool result = Time.unscaledTime < recoveryResultUntil &&
