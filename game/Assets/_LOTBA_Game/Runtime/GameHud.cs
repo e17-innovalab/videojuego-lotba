@@ -52,6 +52,7 @@ namespace Lotba.Game
         private int previousGemBalance;
         private long previousScore;
         [SerializeField] private TMPro.TMP_Text pinkGemMultiplier, pinkGemMiss;
+        [SerializeField] private UiFloatingTextPop pinkGemMissPopup;
         private float pinkGemMissUntil;
         private int displayedPinkGemMultiplier;
         private Transform pinkGemBadge;
@@ -281,6 +282,7 @@ namespace Lotba.Game
             endingBackground.gameObject.SetActive(false);
             scorePulseUntil = 0f;
             pinkGemMissUntil = 0f;
+            if (pinkGemMissPopup != null) pinkGemMissPopup.HideImmediate();
             previousGemBalance = -1;
             previousScore = -1;
             previousHudWidth = -1f;
@@ -299,7 +301,11 @@ namespace Lotba.Game
                 Mathf.Min(textWidth + padding, maxWidth));
         }
 
-        public void ShowPinkGemMiss() => pinkGemMissUntil = Time.unscaledTime + 1.1f;
+        public void ShowPinkGemMiss()
+        {
+            if (pinkGemMissPopup != null) pinkGemMissPopup.Trigger();
+            else pinkGemMissUntil = Time.unscaledTime + 1.1f;
+        }
 
         private void RenderPinkGemStreak(RunSession session, bool running)
         {
@@ -314,7 +320,11 @@ namespace Lotba.Game
                     pinkGemMultiplier.text = $"×{multiplier}";
                 }
             }
-            if (pinkGemMiss != null)
+            if (pinkGemMissPopup != null)
+            {
+                if (!running) pinkGemMissPopup.HideImmediate();
+            }
+            else if (pinkGemMiss != null)
                 pinkGemMiss.transform.parent.gameObject.SetActive(running && Time.unscaledTime < pinkGemMissUntil);
         }
 
