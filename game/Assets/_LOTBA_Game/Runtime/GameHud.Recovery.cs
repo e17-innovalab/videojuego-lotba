@@ -123,6 +123,7 @@ namespace Lotba.Game
                         scoreLossFeedback.TriggerLoss(session.LastCollisionLoss.Points);
                     if (session.LastCollisionLoss.Gems > 0 && gemLossFeedback != null)
                         gemLossFeedback.TriggerLoss(session.LastCollisionLoss.Gems);
+                    LossTextShown?.Invoke();
                 }
             }
             transitionView.Status(false, null);

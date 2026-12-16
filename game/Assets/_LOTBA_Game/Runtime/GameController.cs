@@ -82,11 +82,15 @@ namespace Lotba.Game
             hud.TurboRequested += ActivateTurbo;
             hud.UiClicked += audioFeedback.PlayUiClick;
             hud.CountdownTicked += audioFeedback.PlayCountdownTick;
+            hud.MotivationTextShown += audioFeedback.PlayMotivationText;
+            hud.LossTextShown += audioFeedback.PlayLossText;
             hud.DevelopmentLauncherUnlocked += audioFeedback.PlayDevelopmentLauncherUnlocked;
             world.GemFeedback += OnGem;
+            world.PinkGemCollected += hud.PlayPinkGemFlight;
             world.PinkGemMissed += OnPinkGemMissed;
             world.ImpactFeedback += OnImpact;
             world.LetterCollected += OnLetterCollected;
+            world.LetterPickupScreenPosition += hud.PlayLetterFlight;
         }
 
         private void Start()
@@ -421,17 +425,25 @@ namespace Lotba.Game
         }
         private void OnPinkGemMissed(bool nearMiss, bool streakLost)
         {
+            if (streakLost)
+            {
+                hud.ShowPinkStreakLost();
+                audioFeedback.PlayPinkGemStreakLost();
+            }
             if (nearMiss)
             {
-                hud.ShowPinkGemMiss();
+                if (!streakLost) hud.ShowPinkGemMiss();
                 audioFeedback.PlayPinkGemMiss();
             }
-            if (streakLost) audioFeedback.PlayPinkGemStreakLost();
         }
         private void OnImpact(bool duringBoost, int gemsLost, bool streakLost)
         {
             audioFeedback.PlayCollision(duringBoost);
-            if (streakLost) audioFeedback.PlayPinkGemStreakLost();
+            if (streakLost)
+            {
+                hud.ShowPinkStreakLost();
+                audioFeedback.PlayPinkGemStreakLost();
+            }
             if (gemsLost > 0) audioFeedback.PlayGemLoss(duringBoost);
             devices.Feedback(true, duringBoost);
         }
@@ -617,11 +629,15 @@ namespace Lotba.Game
             hud.TurboRequested -= ActivateTurbo;
             hud.UiClicked -= audioFeedback.PlayUiClick;
             hud.CountdownTicked -= audioFeedback.PlayCountdownTick;
+            hud.MotivationTextShown -= audioFeedback.PlayMotivationText;
+            hud.LossTextShown -= audioFeedback.PlayLossText;
             hud.DevelopmentLauncherUnlocked -= audioFeedback.PlayDevelopmentLauncherUnlocked;
             world.GemFeedback -= OnGem;
+            world.PinkGemCollected -= hud.PlayPinkGemFlight;
             world.PinkGemMissed -= OnPinkGemMissed;
             world.ImpactFeedback -= OnImpact;
             world.LetterCollected -= OnLetterCollected;
+            world.LetterPickupScreenPosition -= hud.PlayLetterFlight;
         }
     }
 }

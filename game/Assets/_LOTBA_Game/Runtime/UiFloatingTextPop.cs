@@ -24,14 +24,14 @@ namespace Lotba.Game
         private bool captured;
         private Vector2 restingPosition;
         private Vector3 restingScale;
-        private Color baseColor;
+        private Color baseColor, activeColor;
         private Material isolatedMaterial;
         private float elapsed = float.PositiveInfinity;
 
         private void Awake()
         {
             CaptureRestingState();
-            HideImmediate();
+            if (elapsed >= duration) HideImmediate();
         }
 
         private void CaptureRestingState()
@@ -44,7 +44,7 @@ namespace Lotba.Game
                 restingPosition = motionTarget.anchoredPosition;
                 restingScale = motionTarget.localScale;
             }
-            if (label != null) baseColor = label.color;
+            if (label != null) baseColor = activeColor = label.color;
         }
 
         private void EnsureIsolatedOutline()
@@ -58,10 +58,15 @@ namespace Lotba.Game
             label.fontMaterial = isolatedMaterial;
         }
 
-        public void Trigger()
+        public void Trigger() => Trigger(null, null);
+
+        public void Trigger(string customText, Color? colorOverride = null)
         {
             CaptureRestingState();
             elapsed = 0f;
+            activeColor = colorOverride ?? baseColor;
+            if (label != null && !string.IsNullOrEmpty(customText))
+                label.text = customText;
             gameObject.SetActive(true);
             EnsureIsolatedOutline();
             ApplyFrame();
@@ -101,7 +106,7 @@ namespace Lotba.Game
                 float alpha = t < fadeStartNormalized
                     ? 1f
                     : 1f - Mathf.SmoothStep(0f, 1f, (t - fadeStartNormalized) / Mathf.Max(.01f, 1f - fadeStartNormalized));
-                Color c = baseColor;
+                Color c = activeColor;
                 c.a *= alpha;
                 label.color = c;
             }

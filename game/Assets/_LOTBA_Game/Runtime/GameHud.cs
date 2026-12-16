@@ -53,6 +53,34 @@ namespace Lotba.Game
         private long previousScore;
         [SerializeField] private TMPro.TMP_Text pinkGemMultiplier, pinkGemMiss;
         [SerializeField] private UiFloatingTextPop pinkGemMissPopup;
+        [SerializeField] private UiFloatingTextPop oneMorePopup;
+        [Header("Mensajes de motivación · Gemas rosas")]
+        [SerializeField, Min(1)] private int pinkStreakMessageInterval = 10;
+        [SerializeField] private Color pinkMilestoneColor = new Color32(0xFF, 0x73, 0xCD, 0xFF);
+        [SerializeField] private string[] pinkStreakMessages = { "¡UNA MÁS!", "¡NO PIERDAS LA RACHA!" };
+        [SerializeField] private string pinkStreakLostMessage = "¡PERDISTE LA RACHA!";
+        [SerializeField, Range(8, 40)] private int pinkConfettiCount = 24;
+        [SerializeField] private Color[] pinkConfettiColors =
+        {
+            new Color32(0xFF, 0x73, 0xCD, 0xFF),
+            new Color32(0xFF, 0xD4, 0x00, 0xFF),
+            new Color32(0x8E, 0xEF, 0x29, 0xFF),
+            new Color32(0xFE, 0xFF, 0xF3, 0xFF)
+        };
+        [Header("Mensajes de motivación · Gemas normales")]
+        [SerializeField] private Color normalMotivationColor = new Color32(0xFF, 0xD4, 0x00, 0xFF);
+        [SerializeField] private string[] normalGemMessages = { "¡BIEN!", "¡SEGUÍ ASÍ!", "¡GENIAL!", "¡VAMOS!", "¡EXCELENTE!" };
+        [SerializeField, Min(1)] private int normalGemStartInterval = 10;
+        [SerializeField, Min(0)] private int normalGemIntervalGrowth = 8;
+        [SerializeField, Min(1)] private int normalGemMaxInterval = 45;
+        [SerializeField, Min(1f)] private float normalGemMinCooldownSeconds = 11f;
+        [SerializeField, Range(4, 24)] private int normalBurstCount = 10;
+        private int lastPinkMilestone, nextNormalGemTarget, currentNormalGemInterval;
+        private int lastPinkPhraseIndex = -1, lastNormalPhraseIndex = -1;
+        private float lastMotivationAt = float.NegativeInfinity;
+        [SerializeField] private UiPinkStreakEffects pinkStreakEffects;
+        [SerializeField] private UiFlyingItemToTarget pinkGemFlight;
+        [SerializeField] private UiFlyingItemToTarget letterFlight;
         private float pinkGemMissUntil;
         private int displayedPinkGemMultiplier;
         private Transform pinkGemBadge;
@@ -100,6 +128,8 @@ namespace Lotba.Game
         public event Action TurboRequested;
         public event Action UiClicked;
         public event Action CountdownTicked;
+        public event Action MotivationTextShown;
+        public event Action LossTextShown;
         public event Action<bool> SpeedChosen;
         public event Action RecoveryChosen;
         private void Awake()
@@ -129,6 +159,8 @@ namespace Lotba.Game
                 pinkGemBadge = pinkGemMultiplier.transform.parent;
                 pinkGemBadgeRestScale = pinkGemBadge.localScale;
             }
+            if (pinkGemFlight != null && pinkStreakEffects != null)
+                pinkGemFlight.Arrived += pinkStreakEffects.TriggerArrivalPop;
             paceCardGraphics = increaseSpeedButton.GetComponentsInChildren<UnityEngine.UI.Graphic>(true);
             paceCardColors = Array.ConvertAll(paceCardGraphics, graphic => graphic.color);
             availablePaceIcon = paceCardIcon.sprite;
@@ -283,6 +315,14 @@ namespace Lotba.Game
             scorePulseUntil = 0f;
             pinkGemMissUntil = 0f;
             if (pinkGemMissPopup != null) pinkGemMissPopup.HideImmediate();
+            if (oneMorePopup != null) oneMorePopup.HideImmediate();
+            lastPinkMilestone = 0;
+            currentNormalGemInterval = Mathf.Max(1, normalGemStartInterval);
+            nextNormalGemTarget = currentNormalGemInterval;
+            lastMotivationAt = float.NegativeInfinity;
+            if (pinkStreakEffects != null) pinkStreakEffects.ResetImmediate();
+            if (pinkGemFlight != null) pinkGemFlight.ResetImmediate();
+            if (letterFlight != null) letterFlight.ResetImmediate();
             previousGemBalance = -1;
             previousScore = -1;
             previousHudWidth = -1f;
@@ -301,17 +341,36 @@ namespace Lotba.Game
                 Mathf.Min(textWidth + padding, maxWidth));
         }
 
+        public void PlayPinkGemFlight(Vector2 screenPosition) => pinkGemFlight?.Launch(screenPosition);
+        public void PlayLetterFlight(Vector2 screenPosition, char letter) => letterFlight?.Launch(screenPosition, letter.ToString());
+
+        public void ShowPinkStreakLost()
+        {
+            if (oneMorePopup != null)
+            {
+                oneMorePopup.Trigger(string.IsNullOrWhiteSpace(pinkStreakLostMessage) ? "¡PERDISTE LA RACHA!" : pinkStreakLostMessage, pinkMilestoneColor);
+                LossTextShown?.Invoke();
+            }
+        }
+
         public void ShowPinkGemMiss()
         {
             if (pinkGemMissPopup != null) pinkGemMissPopup.Trigger();
             else pinkGemMissUntil = Time.unscaledTime + 1.1f;
+            LossTextShown?.Invoke();
         }
 
         private void RenderPinkGemStreak(RunSession session, bool running)
         {
-            bool visible = running && !session.OfferPending;
-            if (pinkGemBadge != null)
+            bool active = (running || session.State == RunState.Paused) && !session.RecoveryActive;
+            bool paused = !running || session.OfferPending;
+            if (pinkStreakEffects != null)
             {
+                pinkStreakEffects.Render(session.PinkGemStreak, session.ScoreMultiplier, active, paused);
+            }
+            else if (pinkGemBadge != null)
+            {
+                bool visible = running && !session.OfferPending;
                 int multiplier = session.ScoreMultiplier;
                 pinkGemBadge.gameObject.SetActive(visible && session.PinkGemStreak > 0);
                 if (displayedPinkGemMultiplier != multiplier)
@@ -326,6 +385,61 @@ namespace Lotba.Game
             }
             else if (pinkGemMiss != null)
                 pinkGemMiss.transform.parent.gameObject.SetActive(running && Time.unscaledTime < pinkGemMissUntil);
+
+            if (oneMorePopup != null)
+            {
+                if (!running)
+                {
+                    oneMorePopup.HideImmediate();
+                }
+                else if (!session.OfferPending && !session.RecoveryActive)
+                {
+                    if (session.PinkGemStreak == 0) lastPinkMilestone = 0;
+                    int pinkInterval = Mathf.Max(1, pinkStreakMessageInterval);
+                    int pinkMilestone = session.PinkGemStreak / pinkInterval;
+                    bool triggeredPink = false;
+                    if (pinkMilestone > lastPinkMilestone)
+                    {
+                        lastPinkMilestone = pinkMilestone;
+                        string phrase = PickRandomPhrase(pinkStreakMessages, ref lastPinkPhraseIndex, "¡UNA MÁS!");
+                        oneMorePopup.Trigger(phrase, pinkMilestoneColor);
+                        pinkGemFlight?.EmitStarBurstAcross(oneMorePopup.transform as RectTransform, pinkConfettiCount, pinkConfettiColors, 1.15f);
+                        MotivationTextShown?.Invoke();
+                        lastMotivationAt = Time.unscaledTime;
+                        triggeredPink = true;
+                    }
+
+                    if (!triggeredPink)
+                    {
+                        if (nextNormalGemTarget <= 0)
+                        {
+                            currentNormalGemInterval = Mathf.Max(1, normalGemStartInterval);
+                            nextNormalGemTarget = currentNormalGemInterval;
+                        }
+                        if (session.Gems >= nextNormalGemTarget && Time.unscaledTime - lastMotivationAt >= normalGemMinCooldownSeconds)
+                        {
+                            string phrase = PickRandomPhrase(normalGemMessages, ref lastNormalPhraseIndex, "¡BIEN!");
+                            oneMorePopup.Trigger(phrase, normalMotivationColor);
+                            pinkGemFlight?.EmitStarBurstAcross(oneMorePopup.transform as RectTransform, normalBurstCount, null, .95f);
+                            MotivationTextShown?.Invoke();
+                            lastMotivationAt = Time.unscaledTime;
+                            currentNormalGemInterval = Mathf.Min(Mathf.Max(1, normalGemMaxInterval),
+                                currentNormalGemInterval + Mathf.Max(0, normalGemIntervalGrowth));
+                            nextNormalGemTarget = session.Gems + currentNormalGemInterval;
+                        }
+                    }
+                }
+            }
+        }
+
+        private static string PickRandomPhrase(string[] pool, ref int lastIndex, string fallback)
+        {
+            if (pool == null || pool.Length == 0) return fallback;
+            if (pool.Length == 1) { lastIndex = 0; return pool[0]; }
+            int index = UnityEngine.Random.Range(0, pool.Length);
+            if (index == lastIndex) index = (index + 1) % pool.Length;
+            lastIndex = index;
+            return string.IsNullOrWhiteSpace(pool[index]) ? fallback : pool[index];
         }
 
 
@@ -340,7 +454,10 @@ namespace Lotba.Game
                     continue;
                 }
                 if (i > 0 && word[i - 1] != ' ') text.Append(' ');
-                text.Append(collected[i] ? word[i] : '_');
+                if (collected[i])
+                    text.Append("<color=#FFD400>").Append(word[i]).Append("</color>");
+                else
+                    text.Append('_');
             }
             wordLabel.text = text.ToString();
             if (!wordBanner.gameObject.activeSelf || Time.unscaledTime >= wordBannerUntil)
@@ -495,9 +612,10 @@ namespace Lotba.Game
                 ResizeCounter(score, hudWidth * .40f);
             }
             float scorePulse = running ? Mathf.Clamp01((scorePulseUntil - Time.unscaledTime) / ScorePulseDuration) : 0f;
-            float scoreScale = 1f + Mathf.Sin(scorePulse * Mathf.PI) * .18f;
+            float streakPulseBoost = session.PinkGemStreak > 0 ? Mathf.Min(session.PinkGemStreak, 5) * .025f : 0f;
+            float scoreScale = 1f + Mathf.Sin(scorePulse * Mathf.PI) * (.18f + streakPulseBoost);
             score.rectTransform.localScale = scoreRestScale * scoreScale;
-            if (pinkGemBadge != null) pinkGemBadge.localScale = pinkGemBadgeRestScale * scoreScale;
+            if (pinkStreakEffects == null && pinkGemBadge != null) pinkGemBadge.localScale = pinkGemBadgeRestScale * scoreScale;
             if (running && !session.OfferPending)
                 lastActiveSpeed = session.Speed;
             float displayedSpeed = session.OfferPending ? lastActiveSpeed : session.Speed;
@@ -505,7 +623,15 @@ namespace Lotba.Game
                 running && !session.OfferPending);
             if (SettingsOpen)
             {
-                audioSliders.SetActive(!muted);
+                audioSliders.SetActive(true);
+                musicVolumeSlider.interactable = !muted;
+                effectsVolumeSlider.interactable = !muted;
+                if (audioSliders.TryGetComponent<CanvasGroup>(out var slidersGroup))
+                {
+                    slidersGroup.alpha = muted ? .4f : 1f;
+                    slidersGroup.interactable = !muted;
+                    slidersGroup.blocksRaycasts = !muted;
+                }
                 soundSwitch.color = muted ? Color.Lerp(settings.Brand.Black, settings.Brand.White, .35f) : settings.Brand.Green;
                 soundSwitchKnob.anchorMin = muted ? new Vector2(1f - soundOnMax.x, soundOnMin.y) : soundOnMin;
                 soundSwitchKnob.anchorMax = muted ? new Vector2(1f - soundOnMin.x, soundOnMax.y) : soundOnMax;

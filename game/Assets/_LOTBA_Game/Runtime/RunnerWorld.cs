@@ -171,6 +171,7 @@ namespace Lotba.Game
         private int scheduledLettersPlaced;
         private bool[] presentedLetters;
         public event Action<string, bool[], bool> LetterCollected;
+        public event Action<Vector2, char> LetterPickupScreenPosition;
         private readonly JumpArc jump = new JumpArc();
         private readonly List<TrackItem> items = new List<TrackItem>(256);
         private readonly List<Crossing> crossings = new List<Crossing>(16);
@@ -195,6 +196,7 @@ namespace Lotba.Game
         [SerializeField, Min(1f)] private float collisionShakeFrequency = 38f;
         private float collisionShakeElapsed = float.PositiveInfinity;
         private Vector3 lastCollisionShakeOffset;
+        private float riskCameraClock;
         private float cameraFovOffset;
         private const float GemSpinDegreesPerSecond = 120f;
         private bool pickupEffectsEnabled = true;
@@ -677,6 +679,7 @@ namespace Lotba.Game
             depthBendStrength = enabled ? strength : 0f;
         }
         public event Action<int, bool> GemFeedback;
+        public event Action<Vector2> PinkGemCollected;
         public event Action<bool, bool> PinkGemMissed;
         public event Action<bool, int, bool> ImpactFeedback;
         public RouteDefinition Route => roadStream.Route;
@@ -805,6 +808,7 @@ namespace Lotba.Game
             nearMissCameraStarted = float.NegativeInfinity;
             collisionShakeElapsed = float.PositiveInfinity;
             lastCollisionShakeOffset = Vector3.zero;
+            riskCameraClock = 0f;
             cameraSession = null;
             curtainSession = null;
             worldCamera.transform.SetLocalPositionAndRotation(cameraOrigin, cameraRotation);
@@ -925,10 +929,13 @@ namespace Lotba.Game
                 {
                     bool turboWasReady = session.CanActivateTurbo;
                     session.CollectGem(item.AirborneNote, item.Pink, item.PinkDodgeEncounter);
+                    Vector3 pickupWorldPos = transform.TransformPoint(new Vector3(item.LaneX, item.View.localPosition.y, 0));
                     if (item.View.gameObject.activeInHierarchy)
-                        EmitPickupFlash(transform.TransformPoint(new Vector3(item.LaneX, item.View.localPosition.y, 0)), settings.GemFlash);
+                        EmitPickupFlash(pickupWorldPos, settings.GemFlash);
                     Hide(item);
                     GemFeedback?.Invoke(item.AirborneNote, !turboWasReady && session.CanActivateTurbo);
+                    if (item.Pink && worldCamera != null)
+                        PinkGemCollected?.Invoke(worldCamera.WorldToScreenPoint(pickupWorldPos));
                 }
                 else if (item.Pink)
                 {
@@ -1166,7 +1173,7 @@ namespace Lotba.Game
             if (reducedMotion || cameraReducedMotion || !riskFeedback.riderWobble || riskCameraTarget <= 0f)
                 return 0f;
 
-            float phase = Time.unscaledTime * riskFeedback.riderWobbleHz * 2f * Mathf.PI;
+            float phase = riskCameraClock * riskFeedback.riderWobbleHz * 2f * Mathf.PI;
             return Mathf.Sin(phase + .25f * Mathf.Sin(phase * .53f))
                 * riskFeedback.riderWobbleDegrees * riskCameraTarget;
         }
@@ -1194,12 +1201,14 @@ namespace Lotba.Game
                 Mathf.InverseLerp(settings.InitialSpeed, settings.CruiseSpeed, pace), cameraReducedMotion,
                 cameraBoostEnabled, cameraSession.BoostActive && !cameraSession.OfferPending, dt,
                 out Vector3 position, out float fov);
+            bool cameraFrozen = cameraSession.State != RunState.Running || cameraSession.OfferPending;
+            if (!cameraFrozen) riskCameraClock += dt;
+            float riskDt = cameraFrozen ? 0f : dt;
             Vector3 shakeOffset = Vector3.zero;
             float shakeRoll = 0f;
             if (!cameraReducedMotion && collisionShakeElapsed < collisionShakeDuration)
             {
-                if (cameraSession.State == RunState.Running && !cameraSession.OfferPending)
-                    collisionShakeElapsed += dt;
+                if (!cameraFrozen) collisionShakeElapsed += dt;
                 float t = Mathf.Clamp01(collisionShakeElapsed / Mathf.Max(.01f, collisionShakeDuration));
                 float decay = (1f - t) * (1f - t);
                 float phase = collisionShakeElapsed * collisionShakeFrequency;
@@ -1212,12 +1221,12 @@ namespace Lotba.Game
             lastCollisionShakeOffset = shakeOffset;
             worldCamera.transform.localPosition = position + shakeOffset;
             float sway = riskFeedback.cameraSway && !cameraReducedMotion && riskCameraTarget > 0f
-                ? (Mathf.PerlinNoise(Time.unscaledTime * riskFeedback.swayFrequency, 1f) - .5f)
+                ? (Mathf.PerlinNoise(riskCameraClock * riskFeedback.swayFrequency, 1f) - .5f)
                     * 2f * riskFeedback.swayDegrees * riskCameraTarget
                 : 0f;
             worldCamera.transform.localRotation = cameraRotation * Quaternion.Euler(0f, 0f, sway + shakeRoll);
             float intensity = cameraReducedMotion ? 0f : riskCameraTarget;
-            SetFieldOfView(fov, riskCameraPulse.Step(intensity, dt, riskFeedback) -
+            SetFieldOfView(fov, riskCameraPulse.Step(intensity, riskDt, riskFeedback) -
                 riskFeedback.overloadFramingDegrees * Mathf.SmoothStep(0f, 1f, intensity));
         }
 
@@ -1458,8 +1467,11 @@ namespace Lotba.Game
             }
             collectedLetters[index] = true;
             session.RecordLetter(activeWord, index, pendingLetters.Count == 0);
-            EmitPickupFlash(transform.TransformPoint(new Vector3(letterLaneX, position.y, 0f)), settings.LetterFlash);
+            Vector3 letterWorldPos = transform.TransformPoint(new Vector3(letterLaneX, position.y, 0f));
+            EmitPickupFlash(letterWorldPos, settings.LetterFlash);
             LetterCollected?.Invoke(activeWord, collectedLetters, pendingLetters.Count == 0);
+            if (worldCamera != null)
+                LetterPickupScreenPosition?.Invoke(worldCamera.WorldToScreenPoint(letterWorldPos), activeWord[index]);
         }
 
         private void UpdateLetterBeam(Vector3 letterPosition, float dt)
