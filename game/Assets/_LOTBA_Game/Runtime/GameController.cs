@@ -81,6 +81,7 @@ namespace Lotba.Game
             hud.RecoveryChosen += ChooseRecovery;
             hud.TurboRequested += ActivateTurbo;
             hud.UiClicked += audioFeedback.PlayUiClick;
+            hud.CountdownTicked += audioFeedback.PlayCountdownTick;
             hud.DevelopmentLauncherUnlocked += audioFeedback.PlayDevelopmentLauncherUnlocked;
             world.GemFeedback += OnGem;
             world.PinkGemMissed += OnPinkGemMissed;
@@ -176,8 +177,8 @@ namespace Lotba.Game
                         if (!resumeCountdownActive)
                         {
                             resumeCountdownActive = true;
-                            resumeCountdownRemaining = settings.DecisionCountdownSeconds;
-                            hud.ShowDecisionCountdown(true, Mathf.CeilToInt(resumeCountdownRemaining));
+                            resumeCountdownRemaining = settings.DecisionCountdownSeconds + settings.DecisionCountdownDelaySeconds;
+                            hud.ShowDecisionCountdown(true, CountdownDisplayNumber(resumeCountdownRemaining));
                         }
                     }
                     else
@@ -215,7 +216,7 @@ namespace Lotba.Game
                         decisionChoiceReady = true;
                         hud.ShowDecisionCountdown(false, 0);
                     }
-                    else hud.ShowDecisionCountdown(true, Mathf.CeilToInt(decisionCountdownRemaining), queuedRecoveryChoice);
+                    else hud.ShowDecisionCountdown(true, CountdownDisplayNumber(decisionCountdownRemaining), queuedRecoveryChoice);
                 }
 
                 if (decisionChoiceReady && session.State == RunState.Running)
@@ -489,11 +490,13 @@ namespace Lotba.Game
         {
             if (session.OfferPending && !recoveryChoiceRequested) recoveryChoiceRequested = true;
         }
+        private int CountdownDisplayNumber(float remaining) =>
+            remaining > settings.DecisionCountdownSeconds ? 0 : Mathf.CeilToInt(remaining);
         private void StartDecisionCountdown()
         {
-            decisionCountdownRemaining = settings.DecisionCountdownSeconds;
+            decisionCountdownRemaining = settings.DecisionCountdownSeconds + settings.DecisionCountdownDelaySeconds;
             decisionCountdownActive = true;
-            hud.ShowDecisionCountdown(true, Mathf.CeilToInt(decisionCountdownRemaining), queuedRecoveryChoice);
+            hud.ShowDecisionCountdown(true, CountdownDisplayNumber(decisionCountdownRemaining), queuedRecoveryChoice);
         }
         private void AdvanceResumeCountdown(float deltaTime, bool hasFocus)
         {
@@ -509,7 +512,7 @@ namespace Lotba.Game
                 CancelResumeCountdown();
                 session.Resume();
             }
-            else hud.ShowDecisionCountdown(true, Mathf.CeilToInt(resumeCountdownRemaining));
+            else hud.ShowDecisionCountdown(true, CountdownDisplayNumber(resumeCountdownRemaining));
         }
         private void CancelResumeCountdown()
         {
@@ -613,6 +616,7 @@ namespace Lotba.Game
             hud.RecoveryChosen -= ChooseRecovery;
             hud.TurboRequested -= ActivateTurbo;
             hud.UiClicked -= audioFeedback.PlayUiClick;
+            hud.CountdownTicked -= audioFeedback.PlayCountdownTick;
             hud.DevelopmentLauncherUnlocked -= audioFeedback.PlayDevelopmentLauncherUnlocked;
             world.GemFeedback -= OnGem;
             world.PinkGemMissed -= OnPinkGemMissed;

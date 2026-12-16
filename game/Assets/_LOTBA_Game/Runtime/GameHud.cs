@@ -93,6 +93,7 @@ namespace Lotba.Game
         public event Action<int> QualityRequested;
         public event Action TurboRequested;
         public event Action UiClicked;
+        public event Action CountdownTicked;
         public event Action<bool> SpeedChosen;
         public event Action RecoveryChosen;
         private void Awake()

@@ -33,6 +33,9 @@ namespace Lotba.Game
         [SerializeField, Min(.5f), Tooltip("Segundos de cuenta regresiva después de confirmar una decisión.")]
         private float decisionCountdownSeconds = 3f;
         public float DecisionCountdownSeconds => Mathf.Max(.5f, decisionCountdownSeconds);
+        [SerializeField, Range(0f, 1.5f), Tooltip("Pausa breve antes de iniciar el countdown para separar el sonido del botón del primer número.")]
+        private float decisionCountdownDelaySeconds = .25f;
+        public float DecisionCountdownDelaySeconds => Mathf.Max(0f, decisionCountdownDelaySeconds);
         [SerializeField] private RecoveryAnnouncementView recoveryAnnouncementPrefab;
         public RecoveryAnnouncementView RecoveryAnnouncementPrefab => recoveryAnnouncementPrefab;
         [SerializeField] private Transform sectionGatePrefab;

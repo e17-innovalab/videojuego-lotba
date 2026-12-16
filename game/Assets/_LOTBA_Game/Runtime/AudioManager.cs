@@ -54,6 +54,9 @@ namespace Lotba.Game
         [SerializeField] private AudioClip decisionShown;
         [SerializeField, Range(0f, 1f)] private float decisionShownVolume = .55f;
         public void PlayDecisionShown() => PlayInterface(decisionShown, decisionShownVolume);
+        [SerializeField] private AudioClip countdownTick;
+        [SerializeField, Range(0f, 1f)] private float countdownTickVolume = .65f;
+        public void PlayCountdownTick() => PlayInterface(countdownTick, countdownTickVolume);
         [SerializeField] private AudioClip boostReady;
         [SerializeField, Range(0f, 1f)] private float boostReadyVolume = .5f;
         [SerializeField] private AudioClip boostStart;

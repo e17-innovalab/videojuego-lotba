@@ -39,6 +39,7 @@ namespace Lotba.Game
             if (decisionCountdownView == null && settings.DecisionCountdownPrefab != null)
             {
                 decisionCountdownView = Instantiate(settings.DecisionCountdownPrefab, speedOffer.parent, false);
+                decisionCountdownView.CountdownTicked += () => CountdownTicked?.Invoke();
                 decisionCountdownView.Hide();
             }
             if (recoveryAnnouncementView == null && settings.RecoveryAnnouncementPrefab != null)
@@ -125,7 +126,7 @@ namespace Lotba.Game
         private void RenderDecisionCountdown(bool canShow)
         {
             if (decisionCountdownView == null) return;
-            if (decisionCountdownVisible && canShow)
+            if (decisionCountdownVisible && canShow && decisionCountdownNumber > 0)
                 decisionCountdownView.Show(decisionCountdownRecovery, decisionCountdownNumber);
             else decisionCountdownView.Hide();
         }

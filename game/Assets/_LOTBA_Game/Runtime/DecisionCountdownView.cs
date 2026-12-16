@@ -1,3 +1,4 @@
+using System;
 using TMPro;
 using UnityEngine;
 
@@ -23,6 +24,7 @@ namespace Lotba.Game
 
         private int lastNumber = -1;
         private float popElapsed;
+        public event Action CountdownTicked;
 
         private void Awake()
         {
@@ -61,6 +63,7 @@ namespace Lotba.Game
             {
                 popElapsed = 0f;
                 ApplyNumberScale(numberStartScale);
+                CountdownTicked?.Invoke();
             }
         }
 
