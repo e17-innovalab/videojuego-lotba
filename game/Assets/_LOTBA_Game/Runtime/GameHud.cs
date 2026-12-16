@@ -429,7 +429,7 @@ namespace Lotba.Game
             if (brakeProgressView != null)
                 brakeProgressView.Render(active && session.BrakeMode == BrakingMode.HoldToStop, session.BrakeProgress);
             turboButton.interactable = running && !SettingsOpen && session.CanActivateTurbo;
-            turboFill.fillAmount = session.TurboChargeProgress;
+            turboFill.fillAmount = session.BoostActive ? session.BoostProgress : session.TurboChargeProgress;
             bool turboReady = active && !session.BoostActive && !session.RecoveryActive && session.TurboChargeProgress >= 1f;
             bool turboFrozen = !turboButton.interactable;
             if (turboGlow != null)

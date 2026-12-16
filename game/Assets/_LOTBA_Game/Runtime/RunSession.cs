@@ -207,13 +207,19 @@ namespace Lotba.Game
         {
             if (State != RunState.Running) return;
             float step = dt;
+            float previousElapsed = Elapsed;
             Elapsed = Math.Min(Elapsed + step, settings.RunTimeLimitSeconds);
             if (Elapsed >= settings.RunTimeLimitSeconds)
             {
                 EndForOverload();
                 return;
             }
-            if (OfferPending) { MovementSpeed = 0f; return; }
+            if (OfferPending)
+            {
+                turbo.DeferExpiration(previousElapsed, Elapsed - previousElapsed);
+                MovementSpeed = 0f;
+                return;
+            }
             UpdateRecoveryFork();
             float desiredSpeed = CalculateUnbrakedSpeed();
             Speed = braking.IsRestricting ? Math.Min(desiredSpeed, braking.SpeedLimit) : desiredSpeed;

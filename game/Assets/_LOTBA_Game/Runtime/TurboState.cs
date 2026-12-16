@@ -32,9 +32,14 @@ namespace Lotba.Game
         public bool IsActive(float now) => activated && (requiresExplicitStop || now < startedAt + duration);
 
         public float Progress(float now) => IsActive(now)
-            ? Math.Max(0f, Math.Min(1f, (startedAt + duration - now) / duration)) : 0f;
+            ? (duration > 0f ? Math.Max(0f, Math.Min(1f, (startedAt + duration - now) / duration)) : 1f) : 0f;
 
         public float TimeLeft(float now) => IsActive(now) ? Math.Max(0f, startedAt + duration - now) : 0f;
+
+        public void DeferExpiration(float now, float deltaTime)
+        {
+            if (deltaTime > 0f && IsActive(now)) startedAt += deltaTime;
+        }
 
         public void Stop() => activated = false;
     }
